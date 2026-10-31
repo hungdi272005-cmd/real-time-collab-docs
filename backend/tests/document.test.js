@@ -15,7 +15,6 @@ process.env.MONGOMS_DOWNLOAD_DIR = path.resolve('test-cache/mongodb-binaries');
 
 let mongoServer;
 let workspaceId;
-let owner;
 let editor;
 let viewer;
 let ownerToken;
@@ -91,7 +90,6 @@ beforeEach(async () => {
   const editorResult = await registerAndLogin(users[1]);
   const viewerResult = await registerAndLogin(users[2]);
 
-  owner = ownerResult.user;
   editor = editorResult.user;
   viewer = viewerResult.user;
   ownerToken = ownerResult.token;

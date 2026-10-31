@@ -16,7 +16,9 @@ export const createWorkspace = async (req, res) => {
   try {
     const { name } = req.body;
     if (!name) {
-      return res.status(400).json({ message: 'Vui lòng nhập tên nhóm làm việc' });
+      return res
+        .status(400)
+        .json({ message: 'Vui lòng nhập tên nhóm làm việc' });
     }
 
     const workspace = await createWorkspaceService(name, req.user.id);

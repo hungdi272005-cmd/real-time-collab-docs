@@ -5,7 +5,10 @@ import WorkspaceMember from '../models/WorkspaceMember.js';
 import { createAppError } from '../utils/controllerError.js';
 
 const ensureValidMemberIds = (workspaceId, userId) => {
-  if (!mongoose.isValidObjectId(workspaceId) || !mongoose.isValidObjectId(userId)) {
+  if (
+    !mongoose.isValidObjectId(workspaceId) ||
+    !mongoose.isValidObjectId(userId)
+  ) {
     throw createAppError('workspaceId hoặc userId không hợp lệ', 400);
   }
 };
@@ -24,7 +27,8 @@ const toMemberResponse = (membership, user) => ({
 export const inviteMember = async (workspaceId, invitedUserId, inviterId) => {
   ensureValidMemberIds(workspaceId, invitedUserId);
 
-  const invitedUser = await User.findById(invitedUserId).select('_id name email');
+  const invitedUser =
+    await User.findById(invitedUserId).select('_id name email');
   if (!invitedUser) {
     throw createAppError('User cần mời không tồn tại', 404);
   }
@@ -91,7 +95,12 @@ export const getMembers = async (workspaceId) => {
     .map((membership) => toMemberResponse(membership, membership.userId));
 };
 
-export const updateMemberRole = async (workspaceId, userId, role, updaterId) => {
+export const updateMemberRole = async (
+  workspaceId,
+  userId,
+  role,
+  updaterId
+) => {
   if (!mongoose.isValidObjectId(userId)) {
     throw createAppError('userId không hợp lệ', 400);
   }

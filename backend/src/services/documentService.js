@@ -49,11 +49,12 @@ export const getDocument = async (workspaceId, documentId, role) => {
 };
 
 export const createDocument = async (workspaceId, userId, rawTitle) => {
-  const title = rawTitle === undefined
-    ? 'Untitled Document'
-    : typeof rawTitle === 'string'
-      ? rawTitle.trim()
-      : null;
+  const title =
+    rawTitle === undefined
+      ? 'Untitled Document'
+      : typeof rawTitle === 'string'
+        ? rawTitle.trim()
+        : null;
 
   if (title === null) {
     throw createAppError('Tên tài liệu phải là chuỗi', 400);
@@ -81,7 +82,12 @@ export const createDocument = async (workspaceId, userId, rawTitle) => {
   return document;
 };
 
-export const renameDocument = async (workspaceId, documentId, userId, rawTitle) => {
+export const renameDocument = async (
+  workspaceId,
+  documentId,
+  userId,
+  rawTitle
+) => {
   ensureValidDocumentId(documentId);
 
   const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';

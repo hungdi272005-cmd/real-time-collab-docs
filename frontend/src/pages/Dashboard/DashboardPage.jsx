@@ -1,22 +1,22 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
-import { workspaceApi } from "../../api/workspaceApi";
-import "./Dashboard.css";
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { workspaceApi } from '../../api/workspaceApi';
+import './Dashboard.css';
 
 const DashboardPage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [workspaces, setWorkspaces] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [workspaceName, setWorkspaceName] = useState("");
+  const [workspaceName, setWorkspaceName] = useState('');
   const [creating, setCreating] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState("overview");
+  const [currentPage, setCurrentPage] = useState('overview');
   const [selectedWorkspace, setSelectedWorkspace] = useState(null);
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState('');
 
   useEffect(() => {
     fetchWorkspaces();
@@ -25,16 +25,16 @@ const DashboardPage = () => {
   const fetchWorkspaces = async () => {
     try {
       setLoading(true);
-      setError("");
+      setError('');
       const res = await workspaceApi.getWorkspaces();
       // Backend hiện tại trả về { message, workspaces: [...] }
       setWorkspaces(
-        Array.isArray(res.data.workspaces) ? res.data.workspaces : [],
+        Array.isArray(res.data.workspaces) ? res.data.workspaces : []
       );
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Không thể tải danh sách Workspace. Vui lòng kiểm tra backend và đăng nhập lại nếu cần.",
+          'Không thể tải danh sách Workspace. Vui lòng kiểm tra backend và đăng nhập lại nếu cần.'
       );
     } finally {
       setLoading(false);
@@ -55,11 +55,11 @@ const DashboardPage = () => {
           ...oldWorkspaces,
         ]);
       }
-      setWorkspaceName("");
+      setWorkspaceName('');
       setIsModalOpen(false);
-      setCurrentPage("workspaces");
+      setCurrentPage('workspaces');
     } catch (err) {
-      alert(err.response?.data?.message || "Lỗi khi tạo Workspace!");
+      alert(err.response?.data?.message || 'Lỗi khi tạo Workspace!');
     } finally {
       setCreating(false);
     }
@@ -67,12 +67,12 @@ const DashboardPage = () => {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate('/login');
   };
 
   const openWorkspace = (workspace) => {
     setSelectedWorkspace(workspace);
-    setCurrentPage("workspace-detail");
+    setCurrentPage('workspace-detail');
   };
 
   const goToPage = (page) => {
@@ -80,24 +80,24 @@ const DashboardPage = () => {
     setCurrentPage(page);
   };
 
-  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
   const filteredWorkspaces = workspaces.filter((ws) =>
-    (ws.name || "").toLowerCase().includes(searchText.toLowerCase()),
+    (ws.name || '').toLowerCase().includes(searchText.toLowerCase())
   );
 
   const navItems = [
-    { id: "overview", icon: "📊", label: "Tổng quan" },
-    { id: "workspaces", icon: "👥", label: "Workspace" },
-    { id: "documents", icon: "📄", label: "Tài liệu" },
-    { id: "activities", icon: "🕒", label: "Hoạt động" },
+    { id: 'overview', icon: '📊', label: 'Tổng quan' },
+    { id: 'workspaces', icon: '👥', label: 'Workspace' },
+    { id: 'documents', icon: '📄', label: 'Tài liệu' },
+    { id: 'activities', icon: '🕒', label: 'Hoạt động' },
   ];
 
   const pageTitle = {
-    overview: "Tổng quan",
-    workspaces: "Workspace của tôi",
-    documents: "Tài liệu",
-    activities: "Hoạt động",
-    "workspace-detail": selectedWorkspace?.name || "Workspace",
+    overview: 'Tổng quan',
+    workspaces: 'Workspace của tôi',
+    documents: 'Tài liệu',
+    activities: 'Hoạt động',
+    'workspace-detail': selectedWorkspace?.name || 'Workspace',
   }[currentPage];
 
   return (
@@ -114,7 +114,7 @@ const DashboardPage = () => {
             {navItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${currentPage === item.id || (currentPage === "workspace-detail" && item.id === "workspaces") ? "active" : ""}`}
+                className={`nav-item ${currentPage === item.id || (currentPage === 'workspace-detail' && item.id === 'workspaces') ? 'active' : ''}`}
                 onClick={() => goToPage(item.id)}
               >
                 <span className="item-icon">{item.icon}</span>
@@ -152,10 +152,10 @@ const DashboardPage = () => {
                 onClick={() => setIsProfileOpen(!isProfileOpen)}
               >
                 <div className="user-avatar-circle">{userInitial}</div>
-                <span style={{ fontSize: "14px", fontWeight: "500" }}>
+                <span style={{ fontSize: '14px', fontWeight: '500' }}>
                   {user?.name}
                 </span>
-                <span style={{ fontSize: "11px", color: "#94a3b8" }}>▼</span>
+                <span style={{ fontSize: '11px', color: '#94a3b8' }}>▼</span>
               </button>
               {isProfileOpen && (
                 <div className="profile-dropdown-menu">
@@ -176,7 +176,7 @@ const DashboardPage = () => {
         </header>
 
         <main className="dashboard-content-area">
-          {currentPage === "overview" && (
+          {currentPage === 'overview' && (
             <>
               <div className="welcome-banner">
                 <div className="welcome-text">
@@ -197,7 +197,7 @@ const DashboardPage = () => {
                   <h2>Workspace của tôi ({filteredWorkspaces.length})</h2>
                   <button
                     className="text-action-btn"
-                    onClick={() => goToPage("workspaces")}
+                    onClick={() => goToPage('workspaces')}
                   >
                     Xem tất cả →
                   </button>
@@ -217,7 +217,7 @@ const DashboardPage = () => {
             </>
           )}
 
-          {currentPage === "workspaces" && (
+          {currentPage === 'workspaces' && (
             <>
               <div className="page-heading-row">
                 <div>
@@ -235,11 +235,11 @@ const DashboardPage = () => {
             </>
           )}
 
-          {currentPage === "workspace-detail" && selectedWorkspace && (
+          {currentPage === 'workspace-detail' && selectedWorkspace && (
             <>
               <button
                 className="text-action-btn back-action"
-                onClick={() => goToPage("workspaces")}
+                onClick={() => goToPage('workspaces')}
               >
                 ← Quay lại Workspace
               </button>
@@ -254,13 +254,13 @@ const DashboardPage = () => {
                 <button className="workspace-tab active">Tổng quan</button>
                 <button
                   className="workspace-tab"
-                  onClick={() => goToPage("documents")}
+                  onClick={() => goToPage('documents')}
                 >
                   📄 Tài liệu
                 </button>
                 <button
                   className="workspace-tab"
-                  onClick={() => goToPage("activities")}
+                  onClick={() => goToPage('activities')}
                 >
                   🕒 Hoạt động
                 </button>
@@ -278,7 +278,7 @@ const DashboardPage = () => {
             </>
           )}
 
-          {currentPage === "documents" && (
+          {currentPage === 'documents' && (
             <>
               <div className="page-heading-row">
                 <div>
@@ -294,7 +294,7 @@ const DashboardPage = () => {
             </>
           )}
 
-          {currentPage === "activities" && (
+          {currentPage === 'activities' && (
             <>
               <div className="page-heading-row">
                 <div>
@@ -349,7 +349,7 @@ const DashboardPage = () => {
                   className="btn-submit"
                   disabled={creating}
                 >
-                  {creating ? "Đang tạo..." : "Tạo Workspace"}
+                  {creating ? 'Đang tạo...' : 'Tạo Workspace'}
                 </button>
               </div>
             </form>
@@ -362,7 +362,7 @@ const DashboardPage = () => {
   function renderWorkspaceList() {
     if (loading)
       return (
-        <div style={{ color: "#94a3b8", padding: "20px 0" }}>
+        <div style={{ color: '#94a3b8', padding: '20px 0' }}>
           Đang tải danh sách Workspace...
         </div>
       );
@@ -381,13 +381,13 @@ const DashboardPage = () => {
           icon="📂"
           title={
             searchText
-              ? "Không tìm thấy Workspace phù hợp"
-              : "Bạn chưa tham gia Workspace nào"
+              ? 'Không tìm thấy Workspace phù hợp'
+              : 'Bạn chưa tham gia Workspace nào'
           }
           description={
             searchText
-              ? "Hãy thử từ khóa khác."
-              : "Tạo Workspace đầu tiên để bắt đầu làm việc cùng nhóm."
+              ? 'Hãy thử từ khóa khác.'
+              : 'Tạo Workspace đầu tiên để bắt đầu làm việc cùng nhóm.'
           }
           action={
             !searchText ? (
@@ -422,10 +422,10 @@ const DashboardPage = () => {
             </div>
             <div className="workspace-card-bottom">
               <span>
-                Tạo ngày:{" "}
+                Tạo ngày:{' '}
                 {ws.createdAt
-                  ? new Date(ws.createdAt).toLocaleDateString("vi-VN")
-                  : "—"}
+                  ? new Date(ws.createdAt).toLocaleDateString('vi-VN')
+                  : '—'}
               </span>
               <span className="workspace-open-label">Mở Workspace →</span>
             </div>

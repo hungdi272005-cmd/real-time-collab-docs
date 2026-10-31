@@ -24,7 +24,9 @@ export const createWorkspace = async (name, userId) => {
 };
 
 export const getUserWorkspaces = async (userId) => {
-  const memberships = await WorkspaceMember.find({ userId }).populate('workspaceId');
+  const memberships = await WorkspaceMember.find({ userId }).populate(
+    'workspaceId'
+  );
 
   return memberships
     .filter((membership) => membership.workspaceId)
