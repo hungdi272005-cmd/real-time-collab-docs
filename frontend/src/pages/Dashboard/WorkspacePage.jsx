@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
-import { workspaceApi } from "../../api/workspaceApi";
-import "./Workspace.css";
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { workspaceApi } from '../../api/workspaceApi';
+import './Workspace.css';
 
 // Trang bên trong một Workspace: tổng quan, tài liệu và hoạt động
 const WorkspacePage = () => {
@@ -11,9 +11,9 @@ const WorkspacePage = () => {
   const { user, logout } = useAuth();
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("workspace");
-  const [searchText, setSearchText] = useState("");
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('workspace');
+  const [searchText, setSearchText] = useState('');
 
   useEffect(() => {
     const fetchWorkspace = async () => {
@@ -25,12 +25,12 @@ const WorkspacePage = () => {
           setWorkspace(currentWorkspace);
         } else {
           setError(
-            "Không tìm thấy Workspace hoặc bạn không có quyền truy cập.",
+            'Không tìm thấy Workspace hoặc bạn không có quyền truy cập.'
           );
         }
       } catch (err) {
         setError(
-          "Không thể tải thông tin Workspace. Vui lòng kiểm tra kết nối!",
+          'Không thể tải thông tin Workspace. Vui lòng kiểm tra kết nối!'
         );
       } finally {
         setLoading(false);
@@ -41,14 +41,14 @@ const WorkspacePage = () => {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate('/login');
   };
 
-  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
   const tabItems = [
-    { id: "workspace", icon: "📊", label: "Tổng quan" },
-    { id: "documents", icon: "📄", label: "Tài liệu" },
-    { id: "activity", icon: "🕒", label: "Hoạt động" },
+    { id: 'workspace', icon: '📊', label: 'Tổng quan' },
+    { id: 'documents', icon: '📄', label: 'Tài liệu' },
+    { id: 'activity', icon: '🕒', label: 'Hoạt động' },
   ];
 
   return (
@@ -58,14 +58,14 @@ const WorkspacePage = () => {
           <div className="sidebar-header">
             <button
               className="sidebar-logo workspace-logo-button"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate('/dashboard')}
             >
               <span className="logo-icon">📝</span>
               <span className="logo-text">SyncDoc</span>
             </button>
           </div>
           <nav className="sidebar-nav">
-            <button className="nav-item" onClick={() => navigate("/dashboard")}>
+            <button className="nav-item" onClick={() => navigate('/dashboard')}>
               <span className="item-icon">🏠</span>
               <span>Trang chủ</span>
             </button>
@@ -73,7 +73,7 @@ const WorkspacePage = () => {
             {tabItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${activeTab === item.id ? "active" : ""}`}
+                className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
               >
                 <span className="item-icon">{item.icon}</span>
@@ -99,11 +99,11 @@ const WorkspacePage = () => {
       <div className="dashboard-main">
         <header className="dashboard-topbar">
           <div className="workspace-breadcrumb">
-            <button onClick={() => navigate("/dashboard")}>
+            <button onClick={() => navigate('/dashboard')}>
               Workspace của tôi
             </button>
             <span>/</span>
-            <strong>{workspace?.name || "Workspace"}</strong>
+            <strong>{workspace?.name || 'Workspace'}</strong>
           </div>
           <div className="workspace-top-user">
             <div className="user-avatar-circle">{userInitial}</div>
@@ -122,7 +122,7 @@ const WorkspacePage = () => {
               <p>{error}</p>
               <button
                 className="create-workspace-btn"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate('/dashboard')}
               >
                 Quay lại trang chủ
               </button>
@@ -142,7 +142,7 @@ const WorkspacePage = () => {
                 {tabItems.map((item) => (
                   <button
                     key={item.id}
-                    className={`workspace-tab ${activeTab === item.id ? "selected" : ""}`}
+                    className={`workspace-tab ${activeTab === item.id ? 'selected' : ''}`}
                     onClick={() => setActiveTab(item.id)}
                   >
                     <span>{item.icon}</span>
@@ -151,7 +151,7 @@ const WorkspacePage = () => {
                 ))}
               </div>
 
-              {activeTab === "workspace" && (
+              {activeTab === 'workspace' && (
                 <section className="workspace-panel">
                   <div className="workspace-panel-title">
                     <div>
@@ -184,9 +184,9 @@ const WorkspacePage = () => {
                         <h3>
                           {workspace.createdAt
                             ? new Date(workspace.createdAt).toLocaleDateString(
-                                "vi-VN",
+                                'vi-VN'
                               )
-                            : "—"}
+                            : '—'}
                         </h3>
                         <small>Thời điểm khởi tạo</small>
                       </div>
@@ -199,7 +199,7 @@ const WorkspacePage = () => {
                     </div>
                   </div>
                   <div className="workspace-shortcuts">
-                    <button onClick={() => setActiveTab("documents")}>
+                    <button onClick={() => setActiveTab('documents')}>
                       <span>📄</span>
                       <div>
                         <strong>Tài liệu</strong>
@@ -207,7 +207,7 @@ const WorkspacePage = () => {
                       </div>
                       <b>→</b>
                     </button>
-                    <button onClick={() => setActiveTab("activity")}>
+                    <button onClick={() => setActiveTab('activity')}>
                       <span>🕒</span>
                       <div>
                         <strong>Hoạt động</strong>
@@ -219,7 +219,7 @@ const WorkspacePage = () => {
                 </section>
               )}
 
-              {activeTab === "documents" && (
+              {activeTab === 'documents' && (
                 <section className="workspace-panel">
                   <div className="workspace-panel-title">
                     <div>
@@ -239,19 +239,19 @@ const WorkspacePage = () => {
                     <div>📄</div>
                     <h3>
                       {searchText
-                        ? "Không tìm thấy tài liệu phù hợp"
-                        : "Chưa có tài liệu nào"}
+                        ? 'Không tìm thấy tài liệu phù hợp'
+                        : 'Chưa có tài liệu nào'}
                     </h3>
                     <p>
                       {searchText
-                        ? "Thử tìm với từ khóa khác."
-                        : "Tài liệu được tạo trong Workspace sẽ hiển thị tại đây."}
+                        ? 'Thử tìm với từ khóa khác.'
+                        : 'Tài liệu được tạo trong Workspace sẽ hiển thị tại đây.'}
                     </p>
                   </div>
                 </section>
               )}
 
-              {activeTab === "activity" && (
+              {activeTab === 'activity' && (
                 <section className="workspace-panel">
                   <div className="workspace-panel-title">
                     <div>

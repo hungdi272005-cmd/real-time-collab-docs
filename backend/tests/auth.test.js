@@ -18,9 +18,7 @@ const validUser = {
 };
 
 const registerUser = (user = validUser) => {
-  return request(app)
-    .post('/api/auth/register')
-    .send(user);
+  return request(app).post('/api/auth/register').send(user);
 };
 
 beforeAll(async () => {
@@ -94,12 +92,10 @@ describe('Auth API', () => {
   test('logs in with valid credentials and does not expose passwordHash', async () => {
     await registerUser();
 
-    const response = await request(app)
-      .post('/api/auth/login')
-      .send({
-        email: validUser.email,
-        password: validUser.password,
-      });
+    const response = await request(app).post('/api/auth/login').send({
+      email: validUser.email,
+      password: validUser.password,
+    });
 
     expect(response.status).toBe(200);
     expect(response.body.token).toEqual(expect.any(String));
@@ -110,12 +106,10 @@ describe('Auth API', () => {
   test('rejects login with an incorrect password', async () => {
     await registerUser();
 
-    const response = await request(app)
-      .post('/api/auth/login')
-      .send({
-        email: validUser.email,
-        password: 'Wrong@123',
-      });
+    const response = await request(app).post('/api/auth/login').send({
+      email: validUser.email,
+      password: 'Wrong@123',
+    });
 
     expect(response.status).toBe(400);
   });

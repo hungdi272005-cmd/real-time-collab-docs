@@ -171,7 +171,10 @@ describe('Workspace member API', () => {
       .set('Authorization', `Bearer ${ownerToken}`);
 
     expect(response.status).toBe(200);
-    const removedMembership = await WorkspaceMember.findOne({ workspaceId, userId: member._id });
+    const removedMembership = await WorkspaceMember.findOne({
+      workspaceId,
+      userId: member._id,
+    });
     expect(removedMembership).not.toBeNull();
     expect(removedMembership.isActive).toBe(false);
     expect(removedMembership.removedAt).toEqual(expect.any(Date));

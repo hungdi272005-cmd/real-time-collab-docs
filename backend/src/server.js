@@ -6,12 +6,15 @@ dotenv.config();
 
 const PORT = process.env.PORT || 5000;
 
-mongoose.connect(process.env.MONGODB_URI)
+mongoose
+  .connect(process.env.MONGODB_URI)
   .then(() => {
     console.log('✅ Connected to MongoDB successfully!');
     app.listen(PORT, () => {
       console.log(`🚀 Server is running on port ${PORT}`);
-      console.log(`📖 Swagger UI available at http://localhost:${PORT}/api-docs`);
+      console.log(
+        `📖 Swagger UI available at http://localhost:${PORT}/api-docs`
+      );
     });
   })
   .catch((err) => {
