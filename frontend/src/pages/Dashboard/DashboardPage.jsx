@@ -1,8 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
+import { documentApi } from '../../api/documentApi';
 import './Dashboard.css';
+
+const sanitizeEditorHtml = (html) => {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const allowedTags = new Set([
+    'P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H1', 'H2', 'H3',
+    'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A',
+  ]);
+
+  const cleanNode = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      if (!allowedTags.has(child.tagName)) {
+        cleanNode(child);
+        child.replaceWith(...child.childNodes);
+        return;
+      }
+
+      [...child.attributes].forEach((attribute) => {
+        if (child.tagName === 'A' && attribute.name === 'href') {
+          try {
+            const url = new URL(attribute.value, window.location.origin);
+            if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) {
+              child.removeAttribute(attribute.name);
+            }
+          } catch {
+            child.removeAttribute(attribute.name);
+          }
+        } else if (attribute.name === 'style') {
+          const align = child.style.textAlign;
+          if (['left', 'center', 'right', 'justify'].includes(align)) {
+            child.setAttribute('style', `text-align: ${align}`);
+          } else {
+            child.removeAttribute(attribute.name);
+          }
+        } else {
+          child.removeAttribute(attribute.name);
+        }
+      });
+
+      if (child.tagName === 'A') {
+        child.setAttribute('target', '_blank');
+        child.setAttribute('rel', 'noopener noreferrer');
+      }
+      cleanNode(child);
+    });
+  };
+
+  cleanNode(parsed.body);
+  return parsed.body.innerHTML;
+};
 
 const DashboardPage = () => {
   const { user, logout } = useAuth();
@@ -17,17 +68,154 @@ const DashboardPage = () => {
   const [currentPage, setCurrentPage] = useState('overview');
   const [selectedWorkspace, setSelectedWorkspace] = useState(null);
   const [searchText, setSearchText] = useState('');
+  const [documentWorkspaceId, setDocumentWorkspaceId] = useState('');
+  const [documents, setDocuments] = useState([]);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [documentsError, setDocumentsError] = useState('');
+  const [documentReloadKey, setDocumentReloadKey] = useState(0);
+  const [documentSearchText, setDocumentSearchText] = useState('');
+  const [isCreateDocumentOpen, setIsCreateDocumentOpen] = useState(false);
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [creatingDocument, setCreatingDocument] = useState(false);
+  const [createDocumentError, setCreateDocumentError] = useState('');
+  const [openedDocument, setOpenedDocument] = useState(null);
+  const [editorHtml, setEditorHtml] = useState('');
+  const [editorSaveStatus, setEditorSaveStatus] = useState('');
+  const [loadedEditorKey, setLoadedEditorKey] = useState('');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [editorLoading, setEditorLoading] = useState(false);
+  const [editorLoadError, setEditorLoadError] = useState('');
+  const [editorCanEdit, setEditorCanEdit] = useState(false);
+  const [editorRetryKey, setEditorRetryKey] = useState(0);
+  const editorRef = useRef(null);
+  const editorHtmlRef = useRef('');
 
   useEffect(() => {
     fetchWorkspaces();
   }, []);
+
+  const activeWorkspaceId =
+    documentWorkspaceId || selectedWorkspace?._id || workspaces[0]?._id || '';
+  const activeDocumentWorkspace = workspaces.find(
+    (workspace) => workspace._id === activeWorkspaceId
+  );
+  const canCreateInActiveWorkspace = ['owner', 'editor'].includes(
+    activeDocumentWorkspace?.role
+  );
+
+  useEffect(() => {
+    if (currentPage !== 'documents' || !activeWorkspaceId) return;
+
+    let isCurrent = true;
+    setDocumentsLoading(true);
+    setDocumentsError('');
+    documentApi
+      .getDocuments(activeWorkspaceId)
+      .then((res) => {
+        if (isCurrent) {
+          setDocuments(
+            Array.isArray(res.data.documents) ? res.data.documents : []
+          );
+        }
+      })
+      .catch((err) => {
+        if (isCurrent) {
+          setDocumentsError(
+            err.response?.data?.message || 'Không thể tải danh sách tài liệu.'
+          );
+          setDocuments([]);
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setDocumentsLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [currentPage, activeWorkspaceId, documentReloadKey]);
+
+  useEffect(() => {
+    if (!openedDocument || !activeWorkspaceId) return;
+
+    const storageKey = `syncdoc:draft:${activeWorkspaceId}:${openedDocument._id}`;
+    let isCurrent = true;
+    setEditorLoading(true);
+    setEditorLoadError('');
+    setLoadedEditorKey('');
+    setEditorCanEdit(false);
+    setEditorDirty(false);
+    setEditorSaveStatus('Đang tải nội dung từ máy chủ...');
+
+    documentApi
+      .getDocument(activeWorkspaceId, openedDocument._id)
+      .then((res) => {
+        if (!isCurrent) return;
+        const localDraft = localStorage.getItem(storageKey);
+        const content = localDraft
+          ? sanitizeEditorHtml(localDraft)
+          : sanitizeEditorHtml(res.data.document?.content || '');
+
+        setOpenedDocument(res.data.document || openedDocument);
+        editorHtmlRef.current = content;
+        if (editorRef.current) editorRef.current.innerHTML = content;
+        setEditorHtml(content);
+        setEditorDirty(false);
+        setEditorCanEdit(Boolean(res.data.isEditable));
+        setLoadedEditorKey(storageKey);
+        setEditorSaveStatus(
+          localDraft ? 'Đã tải bản nháp trên thiết bị' : 'Đã mở tài liệu'
+        );
+      })
+      .catch((err) => {
+        if (!isCurrent) return;
+        setEditorLoadError(
+          err.response?.data?.message || 'Không thể tải nội dung tài liệu.'
+        );
+        setEditorSaveStatus('Không thể kết nối máy chủ');
+      })
+      .finally(() => {
+        if (isCurrent) setEditorLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [openedDocument?._id, activeWorkspaceId, editorRetryKey]);
+
+  useEffect(() => {
+    if (!openedDocument || !activeWorkspaceId) return;
+
+    const storageKey = `syncdoc:draft:${activeWorkspaceId}:${openedDocument._id}`;
+    if (loadedEditorKey !== storageKey || !editorDirty || !editorCanEdit) return;
+
+    const contentToSave = sanitizeEditorHtml(editorHtml);
+    const timeoutId = window.setTimeout(() => {
+      setEditorSaveStatus('Đang lưu trên thiết bị...');
+      try {
+        localStorage.setItem(storageKey, contentToSave);
+        if (editorHtmlRef.current === editorHtml) setEditorDirty(false);
+        setEditorSaveStatus('Đã lưu trên thiết bị');
+      } catch {
+        setEditorSaveStatus('Không thể lưu trên thiết bị');
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    editorHtml,
+    editorDirty,
+    editorCanEdit,
+    openedDocument?._id,
+    activeWorkspaceId,
+    loadedEditorKey,
+  ]);
 
   const fetchWorkspaces = async () => {
     try {
       setLoading(true);
       setError('');
       const res = await workspaceApi.getWorkspaces();
-      // Backend hiện tại trả về { message, workspaces: [...] }
       setWorkspaces(
         Array.isArray(res.data.workspaces) ? res.data.workspaces : []
       );
@@ -65,6 +253,31 @@ const DashboardPage = () => {
     }
   };
 
+  const handleCreateDocument = async (e) => {
+    e.preventDefault();
+    const title = documentTitle.trim();
+    if (!title || !activeWorkspaceId) return;
+
+    try {
+      setCreatingDocument(true);
+      setCreateDocumentError('');
+      const res = await documentApi.createDocument(activeWorkspaceId, {
+        title,
+      });
+      if (res.data.document) {
+        setDocuments((current) => [res.data.document, ...current]);
+      }
+      setDocumentTitle('');
+      setIsCreateDocumentOpen(false);
+    } catch (err) {
+      setCreateDocumentError(
+        err.response?.data?.message || 'Không thể tạo tài liệu. Vui lòng thử lại.'
+      );
+    } finally {
+      setCreatingDocument(false);
+    }
+  };
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -76,9 +289,64 @@ const DashboardPage = () => {
   };
 
   const goToPage = (page) => {
-    setSelectedWorkspace(null);
+    if (page === 'documents') {
+      setDocumentWorkspaceId(
+        selectedWorkspace?._id || documentWorkspaceId || workspaces[0]?._id || ''
+      );
+    } else if (page !== 'document-detail') {
+      setSelectedWorkspace(null);
+    }
     setCurrentPage(page);
   };
+
+  const openDocument = (document) => {
+    setOpenedDocument(document);
+    setCurrentPage('document-detail');
+  };
+
+  const formatEditor = (command, value) => {
+    editorRef.current?.focus();
+    window.document.execCommand(command, false, value);
+    if (editorRef.current) {
+      const content = editorRef.current.innerHTML;
+      editorHtmlRef.current = content;
+      setEditorHtml(content);
+      setEditorDirty(true);
+    }
+  };
+
+  const addEditorLink = () => {
+    const url = window.prompt('Nhập đường dẫn liên kết:');
+    if (url) formatEditor('createLink', url);
+  };
+
+  const handleEditorPaste = (event) => {
+    event.preventDefault();
+    const html = event.clipboardData.getData('text/html');
+    if (html) {
+      formatEditor('insertHTML', sanitizeEditorHtml(html));
+    } else {
+      formatEditor('insertText', event.clipboardData.getData('text/plain'));
+    }
+  };
+
+  const editorText = editorHtml.replace(/<[^>]*>/g, ' ').trim();
+  const editorWordCount = editorText
+    ? editorText.split(/\s+/).filter(Boolean).length
+    : 0;
+  const renderEditorButton = (label, command, value) => (
+    <button
+      type="button"
+      className="editor-tool-button"
+      aria-label={label}
+      title={label}
+      disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => formatEditor(command, value)}
+    >
+      {label}
+    </button>
+  );
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
   const filteredWorkspaces = workspaces.filter((ws) =>
@@ -96,6 +364,7 @@ const DashboardPage = () => {
     overview: 'Tổng quan',
     workspaces: 'Workspace của tôi',
     documents: 'Tài liệu',
+    'document-detail': openedDocument?.title || 'Tài liệu',
     activities: 'Hoạt động',
     'workspace-detail': selectedWorkspace?.name || 'Workspace',
   }[currentPage];
@@ -114,7 +383,7 @@ const DashboardPage = () => {
             {navItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${currentPage === item.id || (currentPage === 'workspace-detail' && item.id === 'workspaces') ? 'active' : ''}`}
+                className={`nav-item ${currentPage === item.id || (currentPage === 'workspace-detail' && item.id === 'workspaces') || (currentPage === 'document-detail' && item.id === 'documents') ? 'active' : ''}`}
                 onClick={() => goToPage(item.id)}
               >
                 <span className="item-icon">{item.icon}</span>
@@ -211,7 +480,15 @@ const DashboardPage = () => {
                 <EmptyState
                   icon="📝"
                   title="Chưa có tài liệu nào gần đây"
-                  description="Danh sách tài liệu sẽ hiển thị tại đây khi chức năng tài liệu được kết nối."
+                  description="Mở khu vực tài liệu để xem hoặc tạo tài liệu trong workspace của bạn."
+                  action={
+                    <button
+                      className="text-action-btn"
+                      onClick={() => goToPage('documents')}
+                    >
+                      Đi đến tài liệu →
+                    </button>
+                  }
                 />
               </section>
             </>
@@ -272,7 +549,7 @@ const DashboardPage = () => {
                 <EmptyState
                   icon="🚀"
                   title="Workspace đã sẵn sàng"
-                  description="Giao diện khu vực làm việc đã được tạo. Các chức năng tài liệu và lịch sử sẽ hiển thị khi backend cung cấp API tương ứng."
+                  description="Mở tab Tài liệu để xem hoặc tạo tài liệu trong workspace này."
                 />
               </section>
             </>
@@ -283,14 +560,246 @@ const DashboardPage = () => {
               <div className="page-heading-row">
                 <div>
                   <h1>📄 Tài liệu</h1>
-                  <p>Danh sách tài liệu trong các Workspace của bạn.</p>
+                  <p>Quản lý tài liệu trong workspace đã chọn.</p>
+                </div>
+                {workspaces.length > 0 && !loading && canCreateInActiveWorkspace && (
+                  <button
+                    className="create-workspace-btn"
+                    onClick={() => {
+                      setCreateDocumentError('');
+                      setIsCreateDocumentOpen(true);
+                    }}
+                  >
+                    ➕ Tạo tài liệu
+                  </button>
+                )}
+              </div>
+              {loading ? (
+                <div className="workspace-message">Đang tải workspace...</div>
+              ) : workspaces.length === 0 ? (
+                <EmptyState
+                  icon="📁"
+                  title="Bạn chưa có workspace"
+                  description="Tạo hoặc tham gia một workspace trước khi tạo tài liệu."
+                  action={
+                    <button
+                      className="create-workspace-btn"
+                      onClick={() => goToPage('workspaces')}
+                    >
+                      Xem workspace
+                    </button>
+                  }
+                />
+              ) : (
+                <>
+                  <div className="document-toolbar">
+                    <label htmlFor="document-workspace">Workspace</label>
+                    <select
+                      id="document-workspace"
+                      value={activeWorkspaceId}
+                      onChange={(e) => setDocumentWorkspaceId(e.target.value)}
+                    >
+                      {workspaces.map((workspace) => (
+                        <option key={workspace._id} value={workspace._id}>
+                          {workspace.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="search"
+                      value={documentSearchText}
+                      onChange={(e) => setDocumentSearchText(e.target.value)}
+                      placeholder="Tìm tài liệu..."
+                      aria-label="Tìm tài liệu"
+                    />
+                  </div>
+                  {documentsLoading ? (
+                    <div className="workspace-message">Đang tải tài liệu...</div>
+                  ) : documentsError ? (
+                    <div className="workspace-error" role="alert">
+                      <p>{documentsError}</p>
+                      <button className="btn-submit" onClick={() => setDocumentReloadKey((key) => key + 1)}>Thử tải lại</button>
+                    </div>
+                  ) : documents.filter((doc) =>
+                      (doc.title || '')
+                        .toLowerCase()
+                        .includes(documentSearchText.toLowerCase())
+                    ).length === 0 ? (
+                    <EmptyState
+                      icon="📝"
+                      title={
+                        documentSearchText
+                          ? 'Không tìm thấy tài liệu'
+                          : 'Workspace chưa có tài liệu'
+                      }
+                      description={
+                        documentSearchText
+                          ? 'Thử từ khóa khác.'
+                          : canCreateInActiveWorkspace
+                            ? `Tạo tài liệu đầu tiên trong ${activeDocumentWorkspace?.name || 'workspace này'}.`
+                            : 'Bạn có quyền xem workspace này. Hãy nhờ owner hoặc editor tạo tài liệu.'
+                      }
+                      action={
+                        !documentSearchText && canCreateInActiveWorkspace && (
+                          <button
+                            className="create-workspace-btn"
+                            onClick={() => setIsCreateDocumentOpen(true)}
+                          >
+                            ➕ Tạo tài liệu
+                          </button>
+                        )
+                      }
+                    />
+                  ) : (
+                    <div className="document-grid">
+                      {documents
+                        .filter((doc) =>
+                          (doc.title || '')
+                            .toLowerCase()
+                            .includes(documentSearchText.toLowerCase())
+                        )
+                        .map((doc) => (
+                          <button
+                            key={doc._id}
+                            className="document-card"
+                            onClick={() => openDocument(doc)}
+                          >
+                            <span className="document-card-icon">📄</span>
+                            <span className="document-card-main">
+                              <strong>{doc.title}</strong>
+                              <small>
+                                Cập nhật{' '}
+                                {doc.updatedAt
+                                  ? new Date(doc.updatedAt).toLocaleDateString(
+                                      'vi-VN'
+                                    )
+                                  : '—'}
+                              </small>
+                            </span>
+                            <span className="document-open-label">Mở →</span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {currentPage === 'document-detail' && openedDocument && (
+            <>
+              <div className="editor-heading">
+                <div>
+                  <button
+                    className="text-action-btn back-action"
+                    onClick={() => goToPage('documents')}
+                  >
+                    ← Tất cả tài liệu
+                  </button>
+                  <h1>{openedDocument.title}</h1>
+                  <p>{activeDocumentWorkspace?.name || 'Workspace'}</p>
+                </div>
+                <div className="editor-save-state">
+                  <span
+                    className={`save-state-dot ${editorSaveStatus.includes('Không') ? 'error' : editorSaveStatus.includes('Đang') ? 'saving' : ''}`}
+                  />
+                  {editorSaveStatus || 'Bản nháp trên thiết bị'}
                 </div>
               </div>
-              <EmptyState
-                icon="📝"
-                title="Chưa có dữ liệu tài liệu"
-                description="Backend hiện tại chưa có API lấy danh sách tài liệu. Giao diện đã sẵn sàng để tích hợp sau."
-              />
+              <div
+                className="editor-toolbar"
+                role="toolbar"
+                aria-label="Định dạng tài liệu"
+              >
+                <div className="editor-toolbar-group">
+                  {renderEditorButton('Hoàn tác', 'undo')}
+                  {renderEditorButton('Làm lại', 'redo')}
+                </div>
+                <span className="editor-toolbar-divider" />
+                <select
+                  className="editor-style-select"
+                  aria-label="Kiểu đoạn văn"
+                  defaultValue="p"
+                  disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
+                  onChange={(event) =>
+                    formatEditor('formatBlock', event.target.value)
+                  }
+                >
+                  <option value="p">Văn bản thường</option>
+                  <option value="h1">Tiêu đề 1</option>
+                  <option value="h2">Tiêu đề 2</option>
+                  <option value="h3">Tiêu đề 3</option>
+                  <option value="blockquote">Trích dẫn</option>
+                </select>
+                <span className="editor-toolbar-divider" />
+                <div className="editor-toolbar-group">
+                  {renderEditorButton('In đậm', 'bold')}
+                  {renderEditorButton('In nghiêng', 'italic')}
+                  {renderEditorButton('Gạch chân', 'underline')}
+                  {renderEditorButton('Bỏ định dạng', 'removeFormat')}
+                </div>
+                <span className="editor-toolbar-divider" />
+                <div className="editor-toolbar-group">
+                  {renderEditorButton('Danh sách dấu đầu dòng', 'insertUnorderedList')}
+                  {renderEditorButton('Danh sách đánh số', 'insertOrderedList')}
+                  <button
+                    type="button"
+                    className="editor-tool-button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={addEditorLink}
+                    disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
+                    title="Thêm liên kết"
+                  >
+                    Liên kết
+                  </button>
+                </div>
+                <span className="editor-toolbar-divider" />
+                <div className="editor-toolbar-group">
+                  {renderEditorButton('Căn trái', 'justifyLeft')}
+                  {renderEditorButton('Căn giữa', 'justifyCenter')}
+                  {renderEditorButton('Căn phải', 'justifyRight')}
+                </div>
+              </div>
+
+              <div className="editor-workspace">
+                <div
+                  ref={editorRef}
+                  className="document-editable-page"
+                  contentEditable={editorCanEdit && !editorLoading && !editorLoadError}
+                  suppressContentEditableWarning
+                  role="textbox"
+                  aria-label="Nội dung tài liệu"
+                  aria-multiline="true"
+                  data-placeholder="Bắt đầu viết nội dung..."
+                  onPaste={handleEditorPaste}
+                  onInput={(event) => {
+                    const content = event.currentTarget.innerHTML;
+                    editorHtmlRef.current = content;
+                    setEditorHtml(content);
+                    setEditorDirty(true);
+                  }}
+                />
+                {editorLoading && (
+                  <div className="editor-loading-overlay">
+                    Đang tải nội dung từ máy chủ...
+                  </div>
+                )}
+                {editorLoadError && (
+                  <div className="editor-loading-overlay editor-error-overlay">
+                    <p>{editorLoadError}</p>
+                    <button
+                      className="btn-submit"
+                      onClick={() => setEditorRetryKey((key) => key + 1)}
+                    >
+                      Thử tải lại
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="editor-footer">
+                <span>{editorWordCount} từ</span>
+                <span>{editorText.length} ký tự</span>
+              </div>
             </>
           )}
 
@@ -304,8 +813,8 @@ const DashboardPage = () => {
               </div>
               <EmptyState
                 icon="📋"
-                title="Chưa có dữ liệu hoạt động"
-                description="Backend hiện tại chưa có API lấy lịch sử hoạt động. Phần này chỉ hiển thị trạng thái chờ dữ liệu."
+                title="Chưa có hoạt động"
+                description="Các hoạt động gần đây của workspace sẽ hiển thị tại đây."
               />
             </>
           )}
@@ -350,6 +859,69 @@ const DashboardPage = () => {
                   disabled={creating}
                 >
                   {creating ? 'Đang tạo...' : 'Tạo Workspace'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isCreateDocumentOpen && (
+        <div
+          className="modal-overlay"
+          onClick={() => !creatingDocument && setIsCreateDocumentOpen(false)}
+        >
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Tạo tài liệu mới</h3>
+              <button
+                className="modal-close-btn"
+                onClick={() =>
+                  !creatingDocument && setIsCreateDocumentOpen(false)
+                }
+                disabled={creatingDocument}
+                aria-label="Đóng"
+              >
+                ✕
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={handleCreateDocument}>
+              <div className="form-group">
+                <label htmlFor="document-title">Tên tài liệu</label>
+                <input
+                  id="document-title"
+                  type="text"
+                  value={documentTitle}
+                  onChange={(e) => {
+                    setDocumentTitle(e.target.value);
+                    if (createDocumentError) setCreateDocumentError('');
+                  }}
+                  placeholder="Ví dụ: Kế hoạch dự án"
+                  maxLength={120}
+                  autoFocus
+                  required
+                />
+              </div>
+              {createDocumentError && (
+                <p className="form-error" role="alert">
+                  {createDocumentError}
+                </p>
+              )}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => setIsCreateDocumentOpen(false)}
+                  disabled={creatingDocument}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="btn-submit"
+                  disabled={creatingDocument || !documentTitle.trim()}
+                >
+                  {creatingDocument ? 'Đang tạo...' : 'Tạo tài liệu'}
                 </button>
               </div>
             </form>
