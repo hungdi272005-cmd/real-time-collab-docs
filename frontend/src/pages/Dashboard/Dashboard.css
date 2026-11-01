@@ -720,7 +720,9 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   cursor: pointer;
-  transition: border-color 0.2s, transform 0.2s;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
 }
 .document-card:hover {
   transform: translateY(-2px);
@@ -901,7 +903,9 @@
   overflow-wrap: anywhere;
 }
 .document-editable-page:focus {
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28), 0 0 0 2px #3b82f6;
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.28),
+    0 0 0 2px #3b82f6;
 }
 .document-editable-page:empty::before {
   color: #94a3b8;

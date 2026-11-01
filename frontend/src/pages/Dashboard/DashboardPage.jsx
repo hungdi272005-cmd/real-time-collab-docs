@@ -8,8 +8,22 @@ import './Dashboard.css';
 const sanitizeEditorHtml = (html) => {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const allowedTags = new Set([
-    'P', 'DIV', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H1', 'H2', 'H3',
-    'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A',
+    'P',
+    'DIV',
+    'BR',
+    'STRONG',
+    'B',
+    'EM',
+    'I',
+    'U',
+    'H1',
+    'H2',
+    'H3',
+    'UL',
+    'OL',
+    'LI',
+    'BLOCKQUOTE',
+    'A',
   ]);
 
   const cleanNode = (node) => {
@@ -187,7 +201,8 @@ const DashboardPage = () => {
     if (!openedDocument || !activeWorkspaceId) return;
 
     const storageKey = `syncdoc:draft:${activeWorkspaceId}:${openedDocument._id}`;
-    if (loadedEditorKey !== storageKey || !editorDirty || !editorCanEdit) return;
+    if (loadedEditorKey !== storageKey || !editorDirty || !editorCanEdit)
+      return;
 
     const contentToSave = sanitizeEditorHtml(editorHtml);
     const timeoutId = window.setTimeout(() => {
@@ -271,7 +286,8 @@ const DashboardPage = () => {
       setIsCreateDocumentOpen(false);
     } catch (err) {
       setCreateDocumentError(
-        err.response?.data?.message || 'Không thể tạo tài liệu. Vui lòng thử lại.'
+        err.response?.data?.message ||
+          'Không thể tạo tài liệu. Vui lòng thử lại.'
       );
     } finally {
       setCreatingDocument(false);
@@ -291,7 +307,10 @@ const DashboardPage = () => {
   const goToPage = (page) => {
     if (page === 'documents') {
       setDocumentWorkspaceId(
-        selectedWorkspace?._id || documentWorkspaceId || workspaces[0]?._id || ''
+        selectedWorkspace?._id ||
+          documentWorkspaceId ||
+          workspaces[0]?._id ||
+          ''
       );
     } else if (page !== 'document-detail') {
       setSelectedWorkspace(null);
@@ -562,17 +581,19 @@ const DashboardPage = () => {
                   <h1>📄 Tài liệu</h1>
                   <p>Quản lý tài liệu trong workspace đã chọn.</p>
                 </div>
-                {workspaces.length > 0 && !loading && canCreateInActiveWorkspace && (
-                  <button
-                    className="create-workspace-btn"
-                    onClick={() => {
-                      setCreateDocumentError('');
-                      setIsCreateDocumentOpen(true);
-                    }}
-                  >
-                    ➕ Tạo tài liệu
-                  </button>
-                )}
+                {workspaces.length > 0 &&
+                  !loading &&
+                  canCreateInActiveWorkspace && (
+                    <button
+                      className="create-workspace-btn"
+                      onClick={() => {
+                        setCreateDocumentError('');
+                        setIsCreateDocumentOpen(true);
+                      }}
+                    >
+                      ➕ Tạo tài liệu
+                    </button>
+                  )}
               </div>
               {loading ? (
                 <div className="workspace-message">Đang tải workspace...</div>
@@ -614,11 +635,18 @@ const DashboardPage = () => {
                     />
                   </div>
                   {documentsLoading ? (
-                    <div className="workspace-message">Đang tải tài liệu...</div>
+                    <div className="workspace-message">
+                      Đang tải tài liệu...
+                    </div>
                   ) : documentsError ? (
                     <div className="workspace-error" role="alert">
                       <p>{documentsError}</p>
-                      <button className="btn-submit" onClick={() => setDocumentReloadKey((key) => key + 1)}>Thử tải lại</button>
+                      <button
+                        className="btn-submit"
+                        onClick={() => setDocumentReloadKey((key) => key + 1)}
+                      >
+                        Thử tải lại
+                      </button>
                     </div>
                   ) : documents.filter((doc) =>
                       (doc.title || '')
@@ -640,7 +668,8 @@ const DashboardPage = () => {
                             : 'Bạn có quyền xem workspace này. Hãy nhờ owner hoặc editor tạo tài liệu.'
                       }
                       action={
-                        !documentSearchText && canCreateInActiveWorkspace && (
+                        !documentSearchText &&
+                        canCreateInActiveWorkspace && (
                           <button
                             className="create-workspace-btn"
                             onClick={() => setIsCreateDocumentOpen(true)}
@@ -720,7 +749,9 @@ const DashboardPage = () => {
                   className="editor-style-select"
                   aria-label="Kiểu đoạn văn"
                   defaultValue="p"
-                  disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
+                  disabled={
+                    !editorCanEdit || editorLoading || Boolean(editorLoadError)
+                  }
                   onChange={(event) =>
                     formatEditor('formatBlock', event.target.value)
                   }
@@ -740,14 +771,21 @@ const DashboardPage = () => {
                 </div>
                 <span className="editor-toolbar-divider" />
                 <div className="editor-toolbar-group">
-                  {renderEditorButton('Danh sách dấu đầu dòng', 'insertUnorderedList')}
+                  {renderEditorButton(
+                    'Danh sách dấu đầu dòng',
+                    'insertUnorderedList'
+                  )}
                   {renderEditorButton('Danh sách đánh số', 'insertOrderedList')}
                   <button
                     type="button"
                     className="editor-tool-button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={addEditorLink}
-                    disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
+                    disabled={
+                      !editorCanEdit ||
+                      editorLoading ||
+                      Boolean(editorLoadError)
+                    }
                     title="Thêm liên kết"
                   >
                     Liên kết
@@ -765,7 +803,9 @@ const DashboardPage = () => {
                 <div
                   ref={editorRef}
                   className="document-editable-page"
-                  contentEditable={editorCanEdit && !editorLoading && !editorLoadError}
+                  contentEditable={
+                    editorCanEdit && !editorLoading && !editorLoadError
+                  }
                   suppressContentEditableWarning
                   role="textbox"
                   aria-label="Nội dung tài liệu"
