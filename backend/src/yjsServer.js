@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { WebSocketServer } from 'ws';
 import Document from './models/Document.js';
+import DocumentState from './models/DocumentState.js';
 import DocumentUpdate from './models/DocumentUpdate.js';
 import WorkspaceMember from './models/WorkspaceMember.js';
 
@@ -14,7 +15,10 @@ const require = createRequire(import.meta.url);
 const Y = require('yjs');
 const { getSchema } = require('@tiptap/core');
 const { StarterKit } = require('@tiptap/starter-kit');
-const { prosemirrorJSONToYDoc } = require('y-prosemirror');
+const {
+  prosemirrorJSONToYDoc,
+  yDocToProsemirrorJSON,
+} = require('y-prosemirror');
 const {
   docs,
   getYDoc,
@@ -27,6 +31,7 @@ const HOST = process.env.YJS_HOST || '127.0.0.1';
 const PORT = Number(process.env.YJS_PORT || 1234);
 const RESTORE_ORIGIN = Symbol('mongo-restore');
 const persistenceQueues = new Map();
+const compactions = new Map();
 const editorSchema = getSchema([StarterKit]);
 const EMPTY_TIPTAP_DOCUMENT = {
   type: 'doc',
@@ -44,6 +49,9 @@ setContentInitializor(async (ydoc) => {
     throw new Error('Invalid Yjs room name');
   }
 
+  // Phòng vừa đóng có thể đang gộp update; đọc lúc đó sẽ thiếu dữ liệu.
+  await compactions.get(documentId);
+
   const document = await Document.findOne({
     _id: documentId,
     isDeleted: { $ne: true },
@@ -53,11 +61,17 @@ setContentInitializor(async (ydoc) => {
     throw new Error('Document does not exist or has been deleted');
   }
 
-  const updates = await DocumentUpdate.find({ documentId })
-    .sort({ createdAt: 1, _id: 1 })
-    .select('updateData');
+  const [state, updates] = await Promise.all([
+    DocumentState.findOne({ documentId }).select('snapshot'),
+    DocumentUpdate.find({ documentId })
+      .sort({ createdAt: 1, _id: 1 })
+      .select('updateData'),
+  ]);
 
-  if (updates.length > 0) {
+  if (state || updates.length > 0) {
+    if (state) {
+      Y.applyUpdate(ydoc, state.snapshot, RESTORE_ORIGIN);
+    }
     for (const { updateData } of updates) {
       Y.applyUpdate(ydoc, updateData, RESTORE_ORIGIN);
     }
@@ -106,17 +120,54 @@ setContentInitializor(async (ydoc) => {
   });
 });
 
+// Gộp snapshot cũ và các update đã lưu thành một snapshot mới, rồi xoá các update đó.
+const compactDocument = async (documentId, ydoc) => {
+  await persistenceQueues.get(documentId);
+  persistenceQueues.delete(documentId);
+
+  const lastUpdate = await DocumentUpdate.findOne({ documentId })
+    .sort({ _id: -1 })
+    .select('_id');
+  if (!lastUpdate) {
+    return;
+  }
+
+  await DocumentState.updateOne(
+    { documentId },
+    { snapshot: Buffer.from(Y.encodeStateAsUpdate(ydoc)) },
+    { upsert: true }
+  );
+  await DocumentUpdate.deleteMany({
+    documentId,
+    _id: { $lte: lastUpdate._id },
+  });
+  await Document.updateOne(
+    { _id: documentId },
+    { content: yDocToProsemirrorJSON(ydoc, 'prosemirror') }
+  );
+};
+
 setPersistence({
   provider: null,
   bindState: () => {},
-  writeState: async (roomName) => {
+  writeState: async (roomName, ydoc) => {
     const documentId = getDocumentIdFromRoom(roomName);
     if (!documentId) {
       return;
     }
 
-    await persistenceQueues.get(documentId);
-    persistenceQueues.delete(documentId);
+    const compaction = compactDocument(documentId, ydoc)
+      .catch((error) => {
+        console.error(`Failed to compact Yjs document ${documentId}:`, error);
+      })
+      .finally(() => {
+        if (compactions.get(documentId) === compaction) {
+          compactions.delete(documentId);
+        }
+      });
+
+    compactions.set(documentId, compaction);
+    await compaction;
   },
 });
 
