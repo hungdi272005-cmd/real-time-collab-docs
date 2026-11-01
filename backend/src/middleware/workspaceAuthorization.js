@@ -10,7 +10,9 @@ export const checkWorkspaceMember = async (req, res, next) => {
   const userId = req.user?.id;
 
   if (!userId || !mongoose.isValidObjectId(workspaceId)) {
-    return res.status(403).json({ message: 'Bạn không có quyền truy cập Workspace' });
+    return res
+      .status(403)
+      .json({ message: 'Bạn không có quyền truy cập Workspace' });
   }
 
   try {
@@ -22,7 +24,9 @@ export const checkWorkspaceMember = async (req, res, next) => {
     }).lean();
 
     if (!membership) {
-      return res.status(403).json({ message: 'Bạn không có quyền truy cập Workspace' });
+      return res
+        .status(403)
+        .json({ message: 'Bạn không có quyền truy cập Workspace' });
     }
 
     req.membership = {
@@ -33,7 +37,9 @@ export const checkWorkspaceMember = async (req, res, next) => {
 
     return next();
   } catch (error) {
-    return res.status(500).json({ message: 'Lỗi server', error: error.message });
+    return res
+      .status(500)
+      .json({ message: 'Lỗi server', error: error.message });
   }
 };
 
@@ -44,7 +50,9 @@ export const checkWorkspaceMember = async (req, res, next) => {
 export const requireRole = (allowedRoles = []) => {
   return (req, res, next) => {
     if (!req.membership || !allowedRoles.includes(req.membership.role)) {
-      return res.status(403).json({ message: 'Bạn không có đủ quyền thực hiện thao tác này' });
+      return res
+        .status(403)
+        .json({ message: 'Bạn không có đủ quyền thực hiện thao tác này' });
     }
 
     return next();

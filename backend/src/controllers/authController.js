@@ -9,7 +9,9 @@ export const register = async (req, res) => {
 
     // --- 1. VALIDATION DỮ LIỆU ĐẦU VÀO ---
     if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Vui lòng điền đầy đủ thông tin (name, email, password)' });
+      return res.status(400).json({
+        message: 'Vui lòng điền đầy đủ thông tin (name, email, password)',
+      });
     }
 
     // Kiểm tra định dạng email
@@ -19,10 +21,12 @@ export const register = async (req, res) => {
     }
 
     // Kiểm tra độ mạnh mật khẩu (>=8 kí tự, hoa, thường, số, kí tự đặc biệt)
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    const passwordRegex =
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     if (!passwordRegex.test(password)) {
-      return res.status(400).json({ 
-        message: 'Mật khẩu phải có ít nhất 8 kí tự, bao gồm chữ hoa, chữ thường, số và kí tự đặc biệt (VD: @$!%*?&)' 
+      return res.status(400).json({
+        message:
+          'Mật khẩu phải có ít nhất 8 kí tự, bao gồm chữ hoa, chữ thường, số và kí tự đặc biệt (VD: @$!%*?&)',
       });
     }
     // ------------------------------------
@@ -41,7 +45,7 @@ export const register = async (req, res) => {
     const newUser = new User({
       name,
       email,
-      passwordHash
+      passwordHash,
     });
     await newUser.save();
 
@@ -59,19 +63,23 @@ export const login = async (req, res) => {
     // 1. Tìm user theo email
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(400).json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
+      return res
+        .status(400)
+        .json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
     }
 
     // 2. Kiểm tra mật khẩu
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      return res.status(400).json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
+      return res
+        .status(400)
+        .json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
     }
 
     // 3. Tạo token (JWT) để duy trì phiên đăng nhập
     const token = jwt.sign(
-      { userId: user._id }, 
-      process.env.JWT_SECRET, 
+      { userId: user._id },
+      process.env.JWT_SECRET,
       { expiresIn: '1d' } // Token sống được 1 ngày
     );
 
@@ -82,8 +90,8 @@ export const login = async (req, res) => {
       user: {
         id: user._id,
         name: user.name,
-        email: user.email
-      }
+        email: user.email,
+      },
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });

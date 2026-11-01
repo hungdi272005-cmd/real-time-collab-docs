@@ -43,17 +43,26 @@ const LandingPage = () => {
       {/* 2. Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
-          <div className="hero-badge">✨ Nền tảng soạn thảo cộng tác thời gian thực</div>
+          <div className="hero-badge">
+            ✨ Nền tảng soạn thảo cộng tác thời gian thực
+          </div>
           <h1 className="hero-title">
-            Cùng viết. Cùng trao đổi.<br />
+            Cùng viết. Cùng trao đổi.
+            <br />
             <span className="highlight-text">Cùng hoàn thành.</span>
           </h1>
           <p className="hero-desc">
-            Xây dựng không gian làm việc tập trung cho nhóm. Tạo tài liệu trực tuyến, đồng bộ chỉnh sửa tức thì và trao đổi liền mạch mà không lo mất nội dung.
+            Xây dựng không gian làm việc tập trung cho nhóm. Tạo tài liệu trực
+            tuyến, đồng bộ chỉnh sửa tức thì và trao đổi liền mạch mà không lo
+            mất nội dung.
           </p>
           <div className="hero-cta-group">
-            <Link to={isAuthenticated ? "/dashboard" : "/register"} className="btn btn-primary btn-lg">
-              {isAuthenticated ? "Đến Trang Làm Việc" : "Bắt đầu miễn phí ngay"} →
+            <Link
+              to={isAuthenticated ? '/dashboard' : '/register'}
+              className="btn btn-primary btn-lg"
+            >
+              {isAuthenticated ? 'Đến Trang Làm Việc' : 'Bắt đầu miễn phí ngay'}{' '}
+              →
             </Link>
             {!isAuthenticated && (
               <Link to="/login" className="btn btn-secondary btn-lg">
@@ -74,24 +83,35 @@ const LandingPage = () => {
               </div>
               <div className="mockup-title">Kế hoạch phát triển dự án.doc</div>
               <div className="active-avatars">
-                <span className="avatar avatar-1" title="Nguyễn Văn A (Đang sửa)">A</span>
-                <span className="avatar avatar-2" title="Trần Văn B (Online)">B</span>
+                <span
+                  className="avatar avatar-1"
+                  title="Nguyễn Văn A (Đang sửa)"
+                >
+                  A
+                </span>
+                <span className="avatar avatar-2" title="Trần Văn B (Online)">
+                  B
+                </span>
                 <span className="badge-live">● Đang đồng bộ</span>
               </div>
             </div>
 
             <div className="mockup-body">
               <div className="editor-sim">
-                <p className="line-1"><strong>1. Mục tiêu cốt lõi:</strong></p>
+                <p className="line-1">
+                  <strong>1. Mục tiêu cốt lõi:</strong>
+                </p>
                 <p className="line-2">
-                  Xây dựng hệ thống cho phép nhiều thành viên cùng gõ đồng thời trên một tài liệu...
+                  Xây dựng hệ thống cho phép nhiều thành viên cùng gõ đồng thời
+                  trên một tài liệu...
                 </p>
                 {/* Con trỏ người dùng minh họa Yjs */}
                 <div className="user-cursor cursor-blue">
                   <span className="cursor-flag">Nguyễn Văn A</span>
                 </div>
                 <p className="line-3">
-                  Sử dụng công nghệ Yjs (CRDT) và Socket.IO để dữ liệu đạt độ trễ thấp nhất.
+                  Sử dụng công nghệ Yjs (CRDT) và Socket.IO để dữ liệu đạt độ
+                  trễ thấp nhất.
                 </p>
                 <div className="user-cursor cursor-green">
                   <span className="cursor-flag">Trần Văn B</span>
@@ -117,7 +137,9 @@ const LandingPage = () => {
       <section id="features" className="features-section">
         <div className="section-header">
           <h2>Tính năng nổi bật</h2>
-          <p>Mọi công cụ cần thiết để nhóm bạn cộng tác tài liệu hiệu quả nhất</p>
+          <p>
+            Mọi công cụ cần thiết để nhóm bạn cộng tác tài liệu hiệu quả nhất
+          </p>
         </div>
 
         <div className="features-grid">
@@ -125,7 +147,9 @@ const LandingPage = () => {
             <div className="feature-icon">⚡</div>
             <h3>Chỉnh sửa cùng nhau</h3>
             <p>
-              Nhiều thành viên cùng thao tác trên một tài liệu đồng thời. Con trỏ soạn thảo của từng người được hiển thị trực quan theo thời gian thực.
+              Nhiều thành viên cùng thao tác trên một tài liệu đồng thời. Con
+              trỏ soạn thảo của từng người được hiển thị trực quan theo thời
+              gian thực.
             </p>
           </div>
 
@@ -133,7 +157,9 @@ const LandingPage = () => {
             <div className="feature-icon">🔄</div>
             <h3>Cập nhật trực tiếp</h3>
             <p>
-              Tận dụng sức mạnh của Yjs và WebSockets. Mọi thay đổi về câu chữ đều được tự động hợp nhất và lưu bền vững, không bao giờ mất dữ liệu.
+              Tận dụng sức mạnh của Yjs và WebSockets. Mọi thay đổi về câu chữ
+              đều được tự động hợp nhất và lưu bền vững, không bao giờ mất dữ
+              liệu.
             </p>
           </div>
 
@@ -141,7 +167,9 @@ const LandingPage = () => {
             <div className="feature-icon">💬</div>
             <h3>Trao đổi trong Workspace</h3>
             <p>
-              Tích hợp sẵn khung chat và thông báo trạng thái online ngay bên cạnh tài liệu. Thảo luận nhanh chóng mà không cần chuyển đổi ứng dụng.
+              Tích hợp sẵn khung chat và thông báo trạng thái online ngay bên
+              cạnh tài liệu. Thảo luận nhanh chóng mà không cần chuyển đổi ứng
+              dụng.
             </p>
           </div>
         </div>
@@ -158,19 +186,28 @@ const LandingPage = () => {
           <div className="step-card">
             <div className="step-number">1</div>
             <h4>Tạo Workspace</h4>
-            <p>Khởi tạo không gian làm việc riêng cho nhóm hoặc môn học của bạn chỉ trong vài giây.</p>
+            <p>
+              Khởi tạo không gian làm việc riêng cho nhóm hoặc môn học của bạn
+              chỉ trong vài giây.
+            </p>
           </div>
           <div className="step-arrow">→</div>
           <div className="step-card">
             <div className="step-number">2</div>
             <h4>Mời thành viên</h4>
-            <p>Thêm các bạn cùng nhóm vào Workspace để chia sẻ quyền chỉnh sửa và cùng thảo luận.</p>
+            <p>
+              Thêm các bạn cùng nhóm vào Workspace để chia sẻ quyền chỉnh sửa và
+              cùng thảo luận.
+            </p>
           </div>
           <div className="step-arrow">→</div>
           <div className="step-card">
             <div className="step-number">3</div>
             <h4>Cùng tạo & Chỉnh sửa</h4>
-            <p>Tạo tài liệu mới và bắt đầu gõ cùng nhau trong thời gian thực mượt mà.</p>
+            <p>
+              Tạo tài liệu mới và bắt đầu gõ cùng nhau trong thời gian thực mượt
+              mà.
+            </p>
           </div>
         </div>
       </section>
@@ -182,7 +219,10 @@ const LandingPage = () => {
             <span className="logo-icon">📝</span>
             <span className="logo-text">SyncDoc</span>
           </div>
-          <p>© 2026 SyncDoc - Đồ án Hệ thống cộng tác chỉnh sửa tài liệu trực tuyến theo thời gian thực.</p>
+          <p>
+            © 2026 SyncDoc - Đồ án Hệ thống cộng tác chỉnh sửa tài liệu trực
+            tuyến theo thời gian thực.
+          </p>
         </div>
       </footer>
     </div>

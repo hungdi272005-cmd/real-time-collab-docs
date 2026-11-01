@@ -1,8 +1,5 @@
 import * as Y from 'yjs';
-import {
-  prosemirrorJSONToYDoc,
-  yDocToProsemirrorJSON,
-} from 'y-prosemirror';
+import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from 'y-prosemirror';
 
 const YJS_FRAGMENT = 'prosemirror';
 

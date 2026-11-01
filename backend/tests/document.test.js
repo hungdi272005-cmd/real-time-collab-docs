@@ -17,7 +17,6 @@ process.env.MONGOMS_DOWNLOAD_DIR = path.resolve('test-cache/mongodb-binaries');
 
 let mongoServer;
 let workspaceId;
-let owner;
 let editor;
 let viewer;
 let ownerToken;
@@ -94,7 +93,6 @@ beforeEach(async () => {
   const editorResult = await registerAndLogin(users[1]);
   const viewerResult = await registerAndLogin(users[2]);
 
-  owner = ownerResult.user;
   editor = editorResult.user;
   viewer = viewerResult.user;
   ownerToken = ownerResult.token;
@@ -179,15 +177,19 @@ describe('Document API', () => {
     const document = await createDocumentAsOwner();
 
     const ownerResponse = await request(app)
-      .post(`/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
       .set('Authorization', `Bearer ${ownerToken}`);
 
     expect(ownerResponse.status).toBe(200);
     expect(ownerResponse.body.expiresIn).toBe(60);
-    expect(jwt.verify(ownerResponse.body.ticket, process.env.JWT_SECRET, {
-      audience: 'yjs-websocket',
-      issuer: 'collab-backend',
-    })).toMatchObject({
+    expect(
+      jwt.verify(ownerResponse.body.ticket, process.env.JWT_SECRET, {
+        audience: 'yjs-websocket',
+        issuer: 'collab-backend',
+      })
+    ).toMatchObject({
       purpose: 'yjs-connect',
       workspaceId,
       documentId: document._id,
@@ -195,7 +197,9 @@ describe('Document API', () => {
     });
 
     const editorResponse = await request(app)
-      .post(`/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
       .set('Authorization', `Bearer ${editorToken}`);
 
     expect(editorResponse.status).toBe(200);
@@ -205,7 +209,9 @@ describe('Document API', () => {
     const document = await createDocumentAsOwner();
 
     const response = await request(app)
-      .post(`/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
       .set('Authorization', `Bearer ${viewerToken}`);
 
     expect(response.status).toBe(403);

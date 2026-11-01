@@ -7,7 +7,9 @@ const initialContent = {
   content: [
     {
       type: 'paragraph',
-      content: [{ type: 'text', text: 'Thử nhập và định dạng nội dung tại đây.' }],
+      content: [
+        { type: 'text', text: 'Thử nhập và định dạng nội dung tại đây.' },
+      ],
     },
   ],
 };
@@ -51,7 +53,9 @@ const EditorPoc = () => {
         <button
           type="button"
           aria-pressed={editor.isActive('heading', { level: 1 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 1 }).run()
+          }
         >
           H1
         </button>
@@ -59,7 +63,9 @@ const EditorPoc = () => {
         <button
           type="button"
           aria-pressed={editor.isActive('heading', { level: 2 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 2 }).run()
+          }
         >
           H2
         </button>

@@ -65,7 +65,7 @@ setContentInitializor(async (ydoc) => {
     const initialYDoc = prosemirrorJSONToYDoc(
       editorSchema,
       document.content || EMPTY_TIPTAP_DOCUMENT,
-      'prosemirror',
+      'prosemirror'
     );
     try {
       const initialUpdate = Y.encodeStateAsUpdate(initialYDoc);
@@ -86,14 +86,20 @@ setContentInitializor(async (ydoc) => {
       return;
     }
 
-    const previousWrite = persistenceQueues.get(documentId) || Promise.resolve();
+    const previousWrite =
+      persistenceQueues.get(documentId) || Promise.resolve();
     const nextWrite = previousWrite
-      .then(() => DocumentUpdate.create({
-        documentId,
-        updateData: Buffer.from(update),
-      }))
+      .then(() =>
+        DocumentUpdate.create({
+          documentId,
+          updateData: Buffer.from(update),
+        })
+      )
       .catch((error) => {
-        console.error(`Failed to persist Yjs update for document ${documentId}:`, error);
+        console.error(
+          `Failed to persist Yjs update for document ${documentId}:`,
+          error
+        );
       });
 
     persistenceQueues.set(documentId, nextWrite);
@@ -122,12 +128,16 @@ const server = http.createServer((request, response) => {
 const webSocketServer = new WebSocketServer({ noServer: true });
 
 const rejectUpgrade = (socket, statusCode, statusText) => {
-  socket.write(`HTTP/1.1 ${statusCode} ${statusText}\r\nConnection: close\r\n\r\n`);
+  socket.write(
+    `HTTP/1.1 ${statusCode} ${statusText}\r\nConnection: close\r\n\r\n`
+  );
   socket.destroy();
 };
 
 const authorizeConnection = async (request, roomName) => {
-  const ticket = new URL(request.url, 'http://localhost').searchParams.get('ticket');
+  const ticket = new URL(request.url, 'http://localhost').searchParams.get(
+    'ticket'
+  );
   if (!ticket || !process.env.JWT_SECRET) {
     return false;
   }
@@ -174,7 +184,7 @@ server.on('upgrade', (request, socket, head) => {
   let roomName;
   try {
     roomName = decodeURIComponent(
-      new URL(request.url, 'http://localhost').pathname.slice(1),
+      new URL(request.url, 'http://localhost').pathname.slice(1)
     );
   } catch {
     rejectUpgrade(socket, 400, 'Bad Request');

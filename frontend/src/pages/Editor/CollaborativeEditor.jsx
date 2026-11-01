@@ -9,7 +9,7 @@ import axiosClient from '../../api/axiosClient';
 
 const ConnectedEditor = ({ documentInfo, ydoc, provider }) => {
   const [connectionStatus, setConnectionStatus] = useState(
-    provider.wsconnected ? 'connected' : 'connecting',
+    provider.wsconnected ? 'connected' : 'connecting'
   );
 
   const editor = useEditor({
@@ -43,7 +43,9 @@ const ConnectedEditor = ({ documentInfo, ydoc, provider }) => {
         <p role="status">Bạn đang ở chế độ chỉ xem.</p>
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '16px 0' }}>
+      <div
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '16px 0' }}
+      >
         <button
           type="button"
           aria-pressed={editor.isActive('bold')}
@@ -64,7 +66,9 @@ const ConnectedEditor = ({ documentInfo, ydoc, provider }) => {
           type="button"
           aria-pressed={editor.isActive('heading', { level: 1 })}
           disabled={!documentInfo.isEditable}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 1 }).run()
+          }
         >
           H1
         </button>
@@ -72,7 +76,9 @@ const ConnectedEditor = ({ documentInfo, ydoc, provider }) => {
           type="button"
           aria-pressed={editor.isActive('heading', { level: 2 })}
           disabled={!documentInfo.isEditable}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 2 }).run()
+          }
         >
           H2
         </button>
@@ -117,7 +123,7 @@ const CollaborativeEditor = () => {
         const [documentResponse, ticketResponse] = await Promise.all([
           axiosClient.get(`/workspaces/${workspaceId}/documents/${documentId}`),
           axiosClient.post(
-            `/workspaces/${workspaceId}/documents/${documentId}/yjs-ticket`,
+            `/workspaces/${workspaceId}/documents/${documentId}/yjs-ticket`
           ),
         ]);
 
@@ -130,7 +136,7 @@ const CollaborativeEditor = () => {
           import.meta.env.VITE_YJS_URL || 'ws://127.0.0.1:1234',
           `document:${documentId}`,
           ydoc,
-          { params: { ticket: ticketResponse.data.ticket } },
+          { params: { ticket: ticketResponse.data.ticket } }
         );
 
         setConnection({
@@ -142,7 +148,7 @@ const CollaborativeEditor = () => {
         if (!disposed) {
           setError(
             requestError.response?.data?.message ||
-              'Không thể tải tài liệu hoặc tạo kết nối cộng tác.',
+              'Không thể tải tài liệu hoặc tạo kết nối cộng tác.'
           );
         }
       }
