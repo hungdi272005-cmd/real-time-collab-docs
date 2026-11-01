@@ -10,6 +10,7 @@ const DashboardPage = () => {
 
   // State quản lý danh sách Workspace
   const [workspaces, setWorkspaces] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -65,6 +66,14 @@ const DashboardPage = () => {
     navigate('/login');
   };
 
+  const scrollToSection = (sectionId) => {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const filteredWorkspaces = workspaces.filter((workspace) =>
+    workspace.name.toLowerCase().includes(searchTerm.trim().toLowerCase())
+  );
+
   // Lấy chữ cái đầu làm Avatar
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
@@ -76,26 +85,30 @@ const DashboardPage = () => {
       <aside className="dashboard-sidebar">
         <div>
           <div className="sidebar-header">
-            <div className="sidebar-logo">
+            <button
+              className="sidebar-logo sidebar-logo-button"
+              type="button"
+              onClick={() => navigate('/dashboard')}
+            >
               <span className="logo-icon">📝</span>
               <span className="logo-text">SyncDoc</span>
-            </div>
+            </button>
           </div>
 
           <nav className="sidebar-nav">
-            <button className="nav-item active">
+            <button className="nav-item active" type="button" onClick={() => scrollToSection('overview')}>
               <span className="item-icon">📊</span>
               <span>Tổng quan</span>
             </button>
-            <button className="nav-item">
+            <button className="nav-item" type="button" onClick={() => scrollToSection('workspaces')}>
               <span className="item-icon">👥</span>
               <span>Workspace</span>
             </button>
-            <button className="nav-item">
+            <button className="nav-item" type="button" onClick={() => scrollToSection('recent-documents')}>
               <span className="item-icon">📄</span>
               <span>Tài liệu</span>
             </button>
-            <button className="nav-item">
+            <button className="nav-item" type="button" onClick={() => scrollToSection('activity')}>
               <span className="item-icon">🕒</span>
               <span>Hoạt động</span>
             </button>
@@ -121,7 +134,13 @@ const DashboardPage = () => {
         <header className="dashboard-topbar">
           <div className="search-box">
             <span>🔍</span>
-            <input type="text" placeholder="Tìm kiếm workspace, tài liệu..." />
+            <input
+              type="search"
+              placeholder="Tìm workspace..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              aria-label="Tìm workspace"
+            />
           </div>
 
           <div className="topbar-actions">
@@ -154,7 +173,7 @@ const DashboardPage = () => {
         </header>
 
         {/* Khu vực cuộn dữ liệu */}
-        <main className="dashboard-content-area">
+        <main className="dashboard-content-area" id="overview">
           {/* Lời chào & Nút Tạo Workspace */}
           <div className="welcome-banner">
             <div className="welcome-text">
@@ -167,7 +186,7 @@ const DashboardPage = () => {
           </div>
 
           {/* Danh sách Workspace của tôi */}
-          <section className="dashboard-section">
+          <section className="dashboard-section" id="workspaces">
             <div className="section-title-row">
               <h2>Workspace của tôi ({workspaces.length})</h2>
             </div>
@@ -185,36 +204,59 @@ const DashboardPage = () => {
                   <span>➕</span> Tạo Workspace ngay
                 </button>
               </div>
+            ) : filteredWorkspaces.length === 0 ? (
+              <div className="empty-state-card">
+                <h3>Không tìm thấy Workspace</h3>
+                <p>Thử tìm bằng tên Workspace khác.</p>
+              </div>
             ) : (
               <div className="workspace-grid">
-                {workspaces.map((ws) => (
-                  <div key={ws._id} className="workspace-card">
+                {filteredWorkspaces.map((ws) => (
+                  <button
+                    key={ws._id}
+                    className="workspace-card"
+                    type="button"
+                    onClick={() => navigate(`/workspaces/${ws._id}`)}
+                    aria-label={`Mở Workspace ${ws.name}`}
+                  >
                     <div className="workspace-card-top">
                       <div className="workspace-icon-box">📁</div>
                       <div>
                         <div className="workspace-title">{ws.name}</div>
-                        <span className="workspace-role-badge">Chủ nhóm</span>
+                        <span className="workspace-role-badge">
+                          {ws.role === 'owner' ? 'Chủ nhóm' : ws.role}
+                        </span>
                       </div>
                     </div>
                     <div className="workspace-card-bottom">
                       <span>Tạo ngày: {new Date(ws.createdAt).toLocaleDateString('vi-VN')}</span>
                       <span style={{ color: '#60a5fa', fontWeight: '600' }}>Vào nhóm →</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
           </section>
 
           {/* Tài liệu gần đây (Khung chuẩn bị cho tính năng sau) */}
-          <section className="dashboard-section">
+          <section className="dashboard-section" id="recent-documents">
             <div className="section-title-row">
               <h2>Tài liệu gần đây</h2>
             </div>
             <div className="empty-state-card" style={{ padding: '28px 20px' }}>
               <div className="empty-state-icon" style={{ fontSize: '32px' }}>📝</div>
-              <h3>Chưa có tài liệu nào gần đây</h3>
-              <p>Khi bạn tạo hoặc chỉnh sửa văn bản trong Workspace, tài liệu sẽ hiển thị tại đây.</p>
+              <h3>Mở Workspace để xem tài liệu</h3>
+              <p>Chọn một Workspace ở phía trên để xem, tạo và mở tài liệu cộng tác.</p>
+            </div>
+          </section>
+
+          <section className="dashboard-section" id="activity">
+            <div className="section-title-row">
+              <h2>Hoạt động</h2>
+            </div>
+            <div className="empty-state-card" style={{ padding: '28px 20px' }}>
+              <h3>Lịch sử hoạt động theo Workspace</h3>
+              <p>Mở Workspace để xem hoạt động của nhóm.</p>
             </div>
           </section>
         </main>

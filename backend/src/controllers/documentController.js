@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import Activity from '../models/Activity.js';
 import Document from '../models/Document.js';
 
@@ -8,6 +9,56 @@ const documentQuery = (workspaceId, documentId) => ({
   _id: documentId,
   workspaceId,
 });
+
+// [POST] /api/workspaces/:workspaceId/documents/:documentId/yjs-ticket
+export const createYjsTicket = async (req, res) => {
+  const { workspaceId, documentId } = req.params;
+
+  if (!isValidId(documentId)) {
+    return res.status(400).json({ message: 'documentId không hợp lệ' });
+  }
+
+  if (!['owner', 'editor'].includes(req.membership.role)) {
+    return res.status(403).json({
+      message: 'PoC hiện chỉ cho phép owner/editor kết nối WebSocket',
+    });
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(500).json({ message: 'JWT_SECRET chưa được cấu hình' });
+  }
+
+  try {
+    const document = await Document.findOne({
+      ...documentQuery(workspaceId, documentId),
+      isDeleted: { $ne: true },
+    }).select('_id');
+
+    if (!document) {
+      return res.status(404).json({ message: 'Không tìm thấy tài liệu trong Workspace' });
+    }
+
+    const ticket = jwt.sign(
+      {
+        purpose: 'yjs-connect',
+        workspaceId,
+        documentId,
+        role: req.membership.role,
+      },
+      process.env.JWT_SECRET,
+      {
+        subject: String(req.user.id),
+        audience: 'yjs-websocket',
+        issuer: 'collab-backend',
+        expiresIn: '60s',
+      }
+    );
+
+    return res.status(200).json({ ticket, expiresIn: 60 });
+  } catch (error) {
+    return res.status(500).json({ message: 'Lỗi server', error: error.message });
+  }
+};
 
 // [GET] /api/workspaces/:workspaceId/documents
 export const getWorkspaceDocuments = async (req, res) => {

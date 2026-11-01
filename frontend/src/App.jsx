@@ -4,7 +4,10 @@ import LandingPage from './pages/Landing/LandingPage';
 import LoginPage from './pages/Auth/LoginPage';
 import RegisterPage from './pages/Auth/RegisterPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
+import WorkspacePage from './pages/Dashboard/WorkspacePage';
 import { useAuth } from './context/AuthContext';
+import EditorPoc from './pages/Editor/EditorPoc';
+import CollaborativeEditor from './pages/Editor/CollaborativeEditor';
 
 // ProtectedRoute: Chỉ cho phép truy cập nếu đã đăng nhập
 const ProtectedRoute = ({ children }) => {
@@ -28,6 +31,24 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/workspaces/:workspaceId"
+        element={
+          <ProtectedRoute>
+            <WorkspacePage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="/editor-poc" element={<EditorPoc />} />
+      <Route
+        path="/workspaces/:workspaceId/documents/:documentId/editor"
+        element={
+          <ProtectedRoute>
+            <CollaborativeEditor />
           </ProtectedRoute>
         }
       />

@@ -5,4 +5,6 @@ const documentUpdateSchema = new mongoose.Schema({
   updateData: { type: Buffer, required: true }, // Yjs updates are binary data
 }, { timestamps: true });
 
+documentUpdateSchema.index({ documentId: 1, createdAt: 1 });
+
 export default mongoose.model('DocumentUpdate', documentUpdateSchema);

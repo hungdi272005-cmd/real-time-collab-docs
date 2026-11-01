@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  createYjsTicket,
   createWorkspaceDocument,
   deleteWorkspaceDocument,
   getWorkspaceDocument,
@@ -111,6 +112,13 @@ router.get(
   authenticate,
   checkWorkspaceMember,
   getWorkspaceDocument
+);
+
+router.post(
+  '/:documentId/yjs-ticket',
+  authenticate,
+  checkWorkspaceMember,
+  createYjsTicket
 );
 
 /**
