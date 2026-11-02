@@ -133,12 +133,8 @@ export const updateMemberRole = async (
     targetId: membership.userId,
   });
 
-  return {
-    id: membership._id,
-    workspaceId: membership.workspaceId,
-    userId: membership.userId,
-    role: membership.role,
-  };
+  await membership.populate('userId', 'name email');
+  return toMemberResponse(membership, membership.userId);
 };
 
 export const removeMember = async (workspaceId, userId, removerId) => {
