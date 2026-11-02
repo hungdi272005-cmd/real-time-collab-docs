@@ -1,5 +1,10 @@
 # Workspace Member API
 
+Các API mời, mời lại, xem danh sách và đổi role dùng cùng cấu trúc member:
+`{ id, workspaceId, userId, name, email, role, isActive, removedAt }`.
+`userId` là ID user, `id` là ID membership. FE có thể thay member trong state
+bằng response đổi role mà vẫn giữ thông tin hiển thị.
+
 ## Mời thành viên
 
 `POST /api/workspaces/{workspaceId}/members`

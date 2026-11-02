@@ -88,6 +88,26 @@ afterAll(async () => {
 });
 
 describe('Workspace member API', () => {
+  test('created workspace includes the same owner role as the list response', async () => {
+    const created = await request(app)
+      .post('/api/workspaces')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'Response Workspace' });
+
+    expect(created.status).toBe(201);
+    expect(created.body.workspace.role).toBe('owner');
+
+    const list = await request(app)
+      .get('/api/workspaces')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(list.status).toBe(200);
+    expect(
+      list.body.workspaces.find((ws) => ws._id === created.body.workspace._id)
+    ).toEqual(created.body.workspace);
+    const stored = await Workspace.findById(created.body.workspace._id).lean();
+    expect(stored).not.toHaveProperty('role');
+  });
+
   test('owner can invite a user and the new role is viewer', async () => {
     const response = await request(app)
       .post(`/api/workspaces/${workspaceId}/members`)
@@ -142,6 +162,20 @@ describe('Workspace member API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.member.role).toBe('editor');
+    expect(response.body.member).toMatchObject({
+      userId: member._id.toString(),
+      name: memberCredentials.name,
+      email: memberCredentials.email,
+      isActive: true,
+      removedAt: null,
+    });
+    const list = await request(app)
+      .get(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(list.status).toBe(200);
+    expect(
+      list.body.members.find((item) => item.userId === member._id.toString())
+    ).toEqual(response.body.member);
   });
 
   test('viewer cannot change a member role', async () => {
