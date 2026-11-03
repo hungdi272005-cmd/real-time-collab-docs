@@ -118,6 +118,7 @@ export const createDocument = async (workspaceId, userId, rawTitle) => {
     targetId: document._id,
   });
 
+  await document.populate('createdBy', 'name email');
   return document;
 };
 
@@ -154,6 +155,7 @@ export const renameDocument = async (
     targetId: document._id,
   });
 
+  await document.populate('createdBy', 'name email');
   return document;
 };
 

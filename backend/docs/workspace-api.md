@@ -14,6 +14,11 @@ Tất cả API trong tài liệu này yêu cầu JWT token, trừ khi ghi chú k
 
 Người tạo workspace được thêm tự động với role `owner`.
 
+Response `201` trả `{ message, workspace }`, trong đó `workspace` có thêm
+`role: "owner"`, cùng cấu trúc với một phần tử của `GET /api/workspaces`.
+FE có thể dùng ngay để hiển thị quyền mà không cần reload. Trường role này
+được bổ sung vào response, không lưu vào collection `workspaces`.
+
 ## Lấy danh sách workspace của tôi
 
 `GET /api/workspaces`

@@ -2,6 +2,10 @@
 
 Document được lưu trong collection `documents`. Các API đọc chỉ trả về document chưa bị xóa mềm (`isDeleted != true`).
 
+Trong response danh sách, chi tiết, tạo và đổi tên, `createdBy` được populate
+thành object `{ _id, name, email }` (hoặc `null` nếu user không còn tồn tại).
+Không trả `passwordHash`. Đổi tên không thay đổi người tạo tài liệu.
+
 ## Lấy danh sách tài liệu
 
 `GET /api/workspaces/{workspaceId}/documents`

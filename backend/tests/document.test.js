@@ -126,6 +126,17 @@ describe('Document API', () => {
 
     expect(document.title).toBe('Owner Document');
     expect(document.isDeleted).toBe(false);
+    expect(document.createdBy).toMatchObject({
+      _id: expect.any(String),
+      name: users[0].name,
+      email: users[0].email,
+    });
+    expect(document.createdBy).not.toHaveProperty('passwordHash');
+    const list = await request(app)
+      .get(`/api/workspaces/${workspaceId}/documents`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.documents[0]).toEqual(document);
   });
 
   test('editor can create a document', async () => {
@@ -243,6 +254,13 @@ describe('Document API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.document.title).toBe('Renamed Document');
+    // The creator stays the owner even when an editor renames the document.
+    expect(response.body.document.createdBy).toEqual(document.createdBy);
+    const detail = await request(app)
+      .get(`/api/workspaces/${workspaceId}/documents/${document._id}`)
+      .set('Authorization', `Bearer ${editorToken}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.document).toEqual(response.body.document);
   });
 
   test('viewer cannot rename a document', async () => {

@@ -25,7 +25,10 @@ export const createWorkspace = async (req, res) => {
 
     return res.status(201).json({
       message: 'Tạo nhóm làm việc thành công',
-      workspace,
+      workspace: {
+        ...workspace.toObject(),
+        role: 'owner',
+      },
     });
   } catch (error) {
     return sendControllerError(res, error);
