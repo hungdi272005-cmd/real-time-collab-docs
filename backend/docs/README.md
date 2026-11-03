@@ -21,6 +21,19 @@ Authorization: Bearer <JWT_TOKEN>
 - [Document API](./document-api.md)
 - [Activity API](./activity-api.md)
 
+## Chạy thử Yjs WebSocket
+
+Yjs WebSocket chạy như một tiến trình riêng và dùng cùng MongoDB với Express. Cấu hình `MONGODB_URI`, `JWT_SECRET`, `YJS_HOST` (mặc định `127.0.0.1`) và `YJS_PORT` (mặc định `1234`) trong `backend/.env`.
+
+Chạy Express và Yjs server ở hai terminal:
+
+```powershell
+npm --prefix backend run dev
+npm --prefix backend run dev:yjs
+```
+
+Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; PoC hiện chỉ cấp ticket cho `owner` và `editor`. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
+
 ## Quy ước quyền
 
 | Role | Quyền chính |

@@ -3,9 +3,26 @@ import {
   deleteDocument,
   getDocument,
   getDocuments,
+  issueYjsTicket,
   renameDocument,
 } from '../services/documentService.js';
 import { sendControllerError } from '../utils/controllerError.js';
+
+// [POST] /api/workspaces/:workspaceId/documents/:documentId/yjs-ticket
+export const createYjsTicket = async (req, res) => {
+  try {
+    const result = await issueYjsTicket(
+      req.params.workspaceId,
+      req.params.documentId,
+      req.user.id,
+      req.membership.role
+    );
+
+    return res.status(200).json(result);
+  } catch (error) {
+    return sendControllerError(res, error);
+  }
+};
 
 // [GET] /api/workspaces/:workspaceId/documents
 export const getWorkspaceDocuments = async (req, res) => {

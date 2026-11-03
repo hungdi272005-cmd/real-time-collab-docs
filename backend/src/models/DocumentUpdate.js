@@ -12,4 +12,6 @@ const documentUpdateSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+documentUpdateSchema.index({ documentId: 1, createdAt: 1 });
+
 export default mongoose.model('DocumentUpdate', documentUpdateSchema);

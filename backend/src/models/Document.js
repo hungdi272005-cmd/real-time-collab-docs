@@ -13,6 +13,13 @@ const documentSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    content: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        type: 'doc',
+        content: [{ type: 'paragraph' }],
+      }),
+    },
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null },
   },

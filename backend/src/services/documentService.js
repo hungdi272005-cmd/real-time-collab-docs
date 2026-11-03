@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import Activity from '../models/Activity.js';
 import Document from '../models/Document.js';
@@ -46,6 +47,44 @@ export const getDocument = async (workspaceId, documentId, role) => {
     role,
     isEditable: ['owner', 'editor'].includes(role),
   };
+};
+
+export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
+  ensureValidDocumentId(documentId);
+
+  if (!['owner', 'editor'].includes(role)) {
+    throw createAppError(
+      'PoC hiện chỉ cho phép owner/editor kết nối WebSocket',
+      403
+    );
+  }
+
+  if (!process.env.JWT_SECRET) {
+    throw createAppError('JWT_SECRET chưa được cấu hình', 500);
+  }
+
+  const document = await findActiveDocument(workspaceId, documentId);
+  if (!document) {
+    throw createAppError('Không tìm thấy tài liệu trong Workspace', 404);
+  }
+
+  const ticket = jwt.sign(
+    {
+      purpose: 'yjs-connect',
+      workspaceId,
+      documentId,
+      role,
+    },
+    process.env.JWT_SECRET,
+    {
+      subject: String(userId),
+      audience: 'yjs-websocket',
+      issuer: 'collab-backend',
+      expiresIn: '60s',
+    }
+  );
+
+  return { ticket, expiresIn: 60 };
 };
 
 export const createDocument = async (workspaceId, userId, rawTitle) => {

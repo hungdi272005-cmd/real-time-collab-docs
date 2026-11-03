@@ -3,26 +3,35 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
 import './Workspace.css';
+import './WorkspacePage.css';
 
 // Trang bên trong một Workspace: tổng quan, tài liệu và hoạt động
 const WorkspacePage = () => {
-  const { id } = useParams();
+  const { workspaceId } = useParams();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [workspace, setWorkspace] = useState(null);
+  const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('workspace');
   const [searchText, setSearchText] = useState('');
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
 
   useEffect(() => {
     const fetchWorkspace = async () => {
       try {
-        const res = await workspaceApi.getWorkspaces();
-        const list = res.data.workspaces || [];
-        const currentWorkspace = list.find((item) => item._id === id);
+        const [workspacesRes, documentsRes] = await Promise.all([
+          workspaceApi.getWorkspaces(),
+          workspaceApi.getWorkspaceDocuments(workspaceId),
+        ]);
+        const list = workspacesRes.data.workspaces || [];
+        const currentWorkspace = list.find((item) => item._id === workspaceId);
         if (currentWorkspace) {
           setWorkspace(currentWorkspace);
+          setDocuments(documentsRes.data.documents || []);
         } else {
           setError(
             'Không tìm thấy Workspace hoặc bạn không có quyền truy cập.'
@@ -37,12 +46,41 @@ const WorkspacePage = () => {
       }
     };
     fetchWorkspace();
-  }, [id]);
+  }, [workspaceId]);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
+
+  const openDocument = (documentId) => {
+    navigate(`/workspaces/${workspaceId}/documents/${documentId}/editor`);
+  };
+
+  const handleCreateDocument = async (e) => {
+    e.preventDefault();
+    const title = documentTitle.trim();
+    if (!title) return;
+
+    try {
+      setCreating(true);
+      setCreateError('');
+      const res = await workspaceApi.createWorkspaceDocument(workspaceId, {
+        title,
+      });
+      setDocumentTitle('');
+      openDocument(res.data.document._id);
+    } catch (err) {
+      setCreateError(err.response?.data?.message || 'Không thể tạo tài liệu.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const canCreateDocuments = ['owner', 'editor'].includes(workspace?.role);
+  const filteredDocuments = documents.filter((document) =>
+    (document.title || '').toLowerCase().includes(searchText.toLowerCase())
+  );
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
   const tabItems = [
@@ -158,14 +196,16 @@ const WorkspacePage = () => {
                       <h2>Tổng quan Workspace</h2>
                       <p>Thông tin chung về không gian làm việc của bạn.</p>
                     </div>
-                    <span className="workspace-role-badge">Thành viên</span>
+                    <span className="workspace-role-badge">
+                      {workspace.role === 'owner' ? 'Chủ nhóm' : workspace.role}
+                    </span>
                   </div>
                   <div className="workspace-info-grid">
                     <div className="workspace-info-card">
                       <span className="info-card-icon">📄</span>
                       <div>
                         <p>Tài liệu</p>
-                        <h3>0</h3>
+                        <h3>{documents.length}</h3>
                         <small>Tài liệu trong Workspace</small>
                       </div>
                     </div>
@@ -235,19 +275,79 @@ const WorkspacePage = () => {
                       placeholder="Tìm tài liệu..."
                     />
                   </div>
-                  <div className="workspace-empty-state">
-                    <div>📄</div>
-                    <h3>
-                      {searchText
-                        ? 'Không tìm thấy tài liệu phù hợp'
-                        : 'Chưa có tài liệu nào'}
-                    </h3>
-                    <p>
-                      {searchText
-                        ? 'Thử tìm với từ khóa khác.'
-                        : 'Tài liệu được tạo trong Workspace sẽ hiển thị tại đây.'}
-                    </p>
-                  </div>
+                  {canCreateDocuments && (
+                    <form
+                      className="workspace-create-document"
+                      onSubmit={handleCreateDocument}
+                    >
+                      <label htmlFor="new-document-title">
+                        Tạo tài liệu mới
+                      </label>
+                      <div>
+                        <input
+                          id="new-document-title"
+                          value={documentTitle}
+                          onChange={(e) => setDocumentTitle(e.target.value)}
+                          placeholder="Tên tài liệu"
+                          required
+                        />
+                        <button
+                          type="submit"
+                          disabled={creating || !documentTitle.trim()}
+                        >
+                          {creating ? 'Đang tạo...' : 'Tạo tài liệu'}
+                        </button>
+                      </div>
+                      {createError && (
+                        <p className="workspace-page-error" role="alert">
+                          {createError}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                  {filteredDocuments.length === 0 ? (
+                    <div className="workspace-empty-state">
+                      <div>📄</div>
+                      <h3>
+                        {searchText
+                          ? 'Không tìm thấy tài liệu phù hợp'
+                          : 'Chưa có tài liệu nào'}
+                      </h3>
+                      <p>
+                        {searchText
+                          ? 'Thử tìm với từ khóa khác.'
+                          : 'Tài liệu được tạo trong Workspace sẽ hiển thị tại đây.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="workspace-document-list">
+                      {filteredDocuments.map((document) => (
+                        <button
+                          className="workspace-document-card"
+                          key={document._id}
+                          type="button"
+                          onClick={() => openDocument(document._id)}
+                        >
+                          <span
+                            className="workspace-document-icon"
+                            aria-hidden="true"
+                          >
+                            📄
+                          </span>
+                          <span className="workspace-document-info">
+                            <strong>{document.title}</strong>
+                            <small>
+                              Cập nhật:{' '}
+                              {new Date(document.updatedAt).toLocaleString(
+                                'vi-VN'
+                              )}
+                            </small>
+                          </span>
+                          <span className="workspace-document-open">Mở →</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </section>
               )}
 

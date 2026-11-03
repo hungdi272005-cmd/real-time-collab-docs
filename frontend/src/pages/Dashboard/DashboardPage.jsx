@@ -80,7 +80,6 @@ const DashboardPage = () => {
   const [creating, setCreating] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState('overview');
-  const [selectedWorkspace, setSelectedWorkspace] = useState(null);
   const [searchText, setSearchText] = useState('');
   const [documentWorkspaceId, setDocumentWorkspaceId] = useState('');
   const [documents, setDocuments] = useState([]);
@@ -108,8 +107,7 @@ const DashboardPage = () => {
     fetchWorkspaces();
   }, []);
 
-  const activeWorkspaceId =
-    documentWorkspaceId || selectedWorkspace?._id || workspaces[0]?._id || '';
+  const activeWorkspaceId = documentWorkspaceId || workspaces[0]?._id || '';
   const activeDocumentWorkspace = workspaces.find(
     (workspace) => workspace._id === activeWorkspaceId
   );
@@ -300,20 +298,12 @@ const DashboardPage = () => {
   };
 
   const openWorkspace = (workspace) => {
-    setSelectedWorkspace(workspace);
-    setCurrentPage('workspace-detail');
+    navigate(`/workspaces/${workspace._id}`);
   };
 
   const goToPage = (page) => {
     if (page === 'documents') {
-      setDocumentWorkspaceId(
-        selectedWorkspace?._id ||
-          documentWorkspaceId ||
-          workspaces[0]?._id ||
-          ''
-      );
-    } else if (page !== 'document-detail') {
-      setSelectedWorkspace(null);
+      setDocumentWorkspaceId(documentWorkspaceId || workspaces[0]?._id || '');
     }
     setCurrentPage(page);
   };
@@ -385,7 +375,6 @@ const DashboardPage = () => {
     documents: 'Tài liệu',
     'document-detail': openedDocument?.title || 'Tài liệu',
     activities: 'Hoạt động',
-    'workspace-detail': selectedWorkspace?.name || 'Workspace',
   }[currentPage];
 
   return (
@@ -402,7 +391,7 @@ const DashboardPage = () => {
             {navItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${currentPage === item.id || (currentPage === 'workspace-detail' && item.id === 'workspaces') || (currentPage === 'document-detail' && item.id === 'documents') ? 'active' : ''}`}
+                className={`nav-item ${currentPage === item.id || (currentPage === 'document-detail' && item.id === 'documents') ? 'active' : ''}`}
                 onClick={() => goToPage(item.id)}
               >
                 <span className="item-icon">{item.icon}</span>
@@ -528,49 +517,6 @@ const DashboardPage = () => {
                 </button>
               </div>
               {renderWorkspaceList()}
-            </>
-          )}
-
-          {currentPage === 'workspace-detail' && selectedWorkspace && (
-            <>
-              <button
-                className="text-action-btn back-action"
-                onClick={() => goToPage('workspaces')}
-              >
-                ← Quay lại Workspace
-              </button>
-              <div className="welcome-banner workspace-detail-banner">
-                <div className="welcome-text">
-                  <h1>📁 {selectedWorkspace.name}</h1>
-                  <p>Không gian làm việc của bạn trên SyncDoc.</p>
-                </div>
-                <span className="workspace-role-badge">Workspace</span>
-              </div>
-              <div className="workspace-tabs">
-                <button className="workspace-tab active">Tổng quan</button>
-                <button
-                  className="workspace-tab"
-                  onClick={() => goToPage('documents')}
-                >
-                  📄 Tài liệu
-                </button>
-                <button
-                  className="workspace-tab"
-                  onClick={() => goToPage('activities')}
-                >
-                  🕒 Hoạt động
-                </button>
-              </div>
-              <section className="dashboard-section">
-                <div className="section-title-row">
-                  <h2>Chào mừng đến với {selectedWorkspace.name}</h2>
-                </div>
-                <EmptyState
-                  icon="🚀"
-                  title="Workspace đã sẵn sàng"
-                  description="Mở tab Tài liệu để xem hoặc tạo tài liệu trong workspace này."
-                />
-              </section>
             </>
           )}
 

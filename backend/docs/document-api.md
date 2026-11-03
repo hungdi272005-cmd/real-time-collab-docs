@@ -29,6 +29,14 @@ Response có thêm role và quyền chỉnh sửa của user hiện tại:
 
 `isEditable` là `true` với `owner`/`editor`, và `false` với `viewer`.
 
+## Lấy vé kết nối Yjs WebSocket
+
+`POST /api/workspaces/{workspaceId}/documents/{documentId}/yjs-ticket`
+
+Yêu cầu JWT và membership đang hoạt động. Response trả ticket có hiệu lực 60 giây để frontend dùng khi mở kết nối WebSocket; không dùng JWT đăng nhập lâu hạn trực tiếp trên URL WebSocket.
+
+Trong PoC, endpoint chỉ cấp ticket cho `owner` và `editor`. Viewer chưa được hỗ trợ kết nối WebSocket ở chế độ chỉ đọc.
+
 ## Tạo tài liệu
 
 `POST /api/workspaces/{workspaceId}/documents`

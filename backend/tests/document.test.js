@@ -1,11 +1,13 @@
 import { jest } from '@jest/globals';
 import path from 'node:path';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../src/app.js';
 import Activity from '../src/models/Activity.js';
 import Document from '../src/models/Document.js';
+import DocumentUpdate from '../src/models/DocumentUpdate.js';
 import User from '../src/models/User.js';
 import Workspace from '../src/models/Workspace.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
@@ -81,6 +83,7 @@ beforeEach(async () => {
   await Promise.all([
     Activity.deleteMany({}),
     Document.deleteMany({}),
+    DocumentUpdate.deleteMany({}),
     WorkspaceMember.deleteMany({}),
     Workspace.deleteMany({}),
     User.deleteMany({}),
@@ -179,6 +182,50 @@ describe('Document API', () => {
 
     expect(ownerDetailResponse.status).toBe(200);
     expect(ownerDetailResponse.body.isEditable).toBe(true);
+  });
+
+  test('owner and editor can get a short-lived Yjs ticket', async () => {
+    const document = await createDocumentAsOwner();
+
+    const ownerResponse = await request(app)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
+      .set('Authorization', `Bearer ${ownerToken}`);
+
+    expect(ownerResponse.status).toBe(200);
+    expect(ownerResponse.body.expiresIn).toBe(60);
+    expect(
+      jwt.verify(ownerResponse.body.ticket, process.env.JWT_SECRET, {
+        audience: 'yjs-websocket',
+        issuer: 'collab-backend',
+      })
+    ).toMatchObject({
+      purpose: 'yjs-connect',
+      workspaceId,
+      documentId: document._id,
+      role: 'owner',
+    });
+
+    const editorResponse = await request(app)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
+      .set('Authorization', `Bearer ${editorToken}`);
+
+    expect(editorResponse.status).toBe(200);
+  });
+
+  test('viewer cannot get a Yjs ticket', async () => {
+    const document = await createDocumentAsOwner();
+
+    const response = await request(app)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(response.status).toBe(403);
   });
 
   test('member can read workspace activities', async () => {

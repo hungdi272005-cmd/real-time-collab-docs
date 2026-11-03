@@ -44,6 +44,13 @@
   color: #ffffff;
 }
 
+.sidebar-logo-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .sidebar-logo .logo-icon {
   font-size: 24px;
 }
@@ -369,6 +376,8 @@
 }
 
 .workspace-card {
+  appearance: none;
+  width: 100%;
   background-color: #1e293b;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
@@ -379,6 +388,9 @@
   flex-direction: column;
   justify-content: space-between;
   height: 160px;
+  color: inherit;
+  text-align: left;
+  font: inherit;
 }
 
 .workspace-card:hover {

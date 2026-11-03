@@ -10,4 +10,12 @@ export const workspaceApi = {
   createWorkspace: (data) => {
     return axiosClient.post('/workspaces', data);
   },
+
+  getWorkspaceDocuments: (workspaceId) => {
+    return axiosClient.get(`/workspaces/${workspaceId}/documents`);
+  },
+
+  createWorkspaceDocument: (workspaceId, data) => {
+    return axiosClient.post(`/workspaces/${workspaceId}/documents`, data);
+  },
 };
