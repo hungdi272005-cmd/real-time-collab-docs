@@ -32,25 +32,25 @@ npm --prefix backend run dev
 npm --prefix backend run dev:yjs
 ```
 
-Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; PoC hiện chỉ cấp ticket cho `owner` và `editor`. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
+Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
 
 ## Quy ước quyền
 
-| Role | Quyền chính |
-| --- | --- |
-| `owner` | Quản lý workspace, member, document |
+| Role     | Quyền chính                                          |
+| -------- | ---------------------------------------------------- |
+| `owner`  | Quản lý workspace, member, document                  |
 | `editor` | Xem, tạo, đổi tên và xóa document; có thể mời member |
-| `viewer` | Xem workspace, member, document và activity |
+| `viewer` | Xem workspace, member, document và activity          |
 
 `isEditable` là trường được tính trong response của API mở tài liệu. Trường này là `true` với `owner`/`editor` và `false` với `viewer`; không lưu thành một field riêng trong database.
 
 ## Mã lỗi thường gặp
 
-| Mã | Ý nghĩa |
-| --- | --- |
-| `400` | Dữ liệu gửi lên không hợp lệ |
-| `401` | Thiếu hoặc sai JWT token |
+| Mã    | Ý nghĩa                                    |
+| ----- | ------------------------------------------ |
+| `400` | Dữ liệu gửi lên không hợp lệ               |
+| `401` | Thiếu hoặc sai JWT token                   |
 | `403` | Không có quyền truy cập hoặc không đủ role |
-| `404` | Không tìm thấy tài nguyên |
-| `409` | Tài nguyên đã tồn tại |
-| `500` | Lỗi server |
+| `404` | Không tìm thấy tài nguyên                  |
+| `409` | Tài nguyên đã tồn tại                      |
+| `500` | Lỗi server                                 |

@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
+import { documentApi } from '../../api/documentApi';
+import WorkspaceMembers from '../../components/workspace/WorkspaceMembers';
+import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
+import DocumentList from '../../components/workspace/DocumentList';
 import './Workspace.css';
 import './WorkspacePage.css';
 
@@ -19,14 +23,47 @@ const WorkspacePage = () => {
   const [documentTitle, setDocumentTitle] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [members, setMembers] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [membersError, setMembersError] = useState('');
+  const [memberReloadKey, setMemberReloadKey] = useState(0);
+  const memberCount = membersLoading || membersError ? '—' : members.length;
 
   useEffect(() => {
+    const controller = new AbortController();
+    setMembersLoading(true);
+    setMembersError('');
+    workspaceApi
+      .getMembers(workspaceId, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setMembers(data.members || []);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted)
+          setMembersError(
+            err.response?.data?.message || 'Không thể tải thành viên.'
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMembersLoading(false);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [workspaceId, memberReloadKey]);
+
+  useEffect(() => {
+    let current = true;
+    const controller = new AbortController();
     const fetchWorkspace = async () => {
+      setLoading(true);
+      setError('');
       try {
         const [workspacesRes, documentsRes] = await Promise.all([
-          workspaceApi.getWorkspaces(),
-          workspaceApi.getWorkspaceDocuments(workspaceId),
+          workspaceApi.getWorkspaces({ signal: controller.signal }),
+          documentApi.getDocuments(workspaceId, { signal: controller.signal }),
         ]);
+        if (!current) return;
         const list = workspacesRes.data.workspaces || [];
         const currentWorkspace = list.find((item) => item._id === workspaceId);
         if (currentWorkspace) {
@@ -38,14 +75,20 @@ const WorkspacePage = () => {
           );
         }
       } catch (err) {
+        if (!current) return;
         setError(
-          'Không thể tải thông tin Workspace. Vui lòng kiểm tra kết nối!'
+          err.response?.data?.message ||
+            'Không thể tải thông tin Workspace. Vui lòng kiểm tra kết nối!'
         );
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     };
     fetchWorkspace();
+    return () => {
+      current = false;
+      controller.abort();
+    };
   }, [workspaceId]);
 
   const handleLogout = () => {
@@ -60,12 +103,12 @@ const WorkspacePage = () => {
   const handleCreateDocument = async (e) => {
     e.preventDefault();
     const title = documentTitle.trim();
-    if (!title) return;
+    if (!title || creating) return;
 
     try {
       setCreating(true);
       setCreateError('');
-      const res = await workspaceApi.createWorkspaceDocument(workspaceId, {
+      const res = await documentApi.createDocument(workspaceId, {
         title,
       });
       setDocumentTitle('');
@@ -86,6 +129,7 @@ const WorkspacePage = () => {
   const tabItems = [
     { id: 'workspace', icon: '📊', label: 'Tổng quan' },
     { id: 'documents', icon: '📄', label: 'Tài liệu' },
+    { id: 'members', icon: '👥', label: 'Thành viên' },
     { id: 'activity', icon: '🕒', label: 'Hoạt động' },
   ];
 
@@ -213,8 +257,12 @@ const WorkspacePage = () => {
                       <span className="info-card-icon">👥</span>
                       <div>
                         <p>Thành viên</p>
-                        <h3>—</h3>
-                        <small>Các thành viên trong nhóm</small>
+                        <h3>{memberCount}</h3>
+                        <small>
+                          {membersError
+                            ? 'Chưa tải được số thành viên'
+                            : 'Các thành viên trong nhóm'}
+                        </small>
                       </div>
                     </div>
                     <div className="workspace-info-card">
@@ -239,6 +287,14 @@ const WorkspacePage = () => {
                     </div>
                   </div>
                   <div className="workspace-shortcuts">
+                    <button onClick={() => setActiveTab('members')}>
+                      <span>👥</span>
+                      <div>
+                        <strong>Thành viên</strong>
+                        <small>Xem thành viên và quản lý quyền truy cập</small>
+                      </div>
+                      <b>→</b>
+                    </button>
                     <button onClick={() => setActiveTab('documents')}>
                       <span>📄</span>
                       <div>
@@ -320,53 +376,37 @@ const WorkspacePage = () => {
                       </p>
                     </div>
                   ) : (
-                    <div className="workspace-document-list">
-                      {filteredDocuments.map((document) => (
-                        <button
-                          className="workspace-document-card"
-                          key={document._id}
-                          type="button"
-                          onClick={() => openDocument(document._id)}
-                        >
-                          <span
-                            className="workspace-document-icon"
-                            aria-hidden="true"
-                          >
-                            📄
-                          </span>
-                          <span className="workspace-document-info">
-                            <strong>{document.title}</strong>
-                            <small>
-                              Cập nhật:{' '}
-                              {new Date(document.updatedAt).toLocaleString(
-                                'vi-VN'
-                              )}
-                            </small>
-                          </span>
-                          <span className="workspace-document-open">Mở →</span>
-                        </button>
-                      ))}
-                    </div>
+                    <DocumentList
+                      documents={filteredDocuments}
+                      workspaceId={workspaceId}
+                      canEdit={canCreateDocuments}
+                      onDocumentsChange={setDocuments}
+                    />
                   )}
+                </section>
+              )}
+
+              {activeTab === 'members' && (
+                <section className="workspace-panel">
+                  <WorkspaceMembers
+                    key={workspaceId}
+                    workspaceId={workspaceId}
+                    role={workspace.role}
+                    members={members}
+                    onMembersChange={setMembers}
+                    loading={membersLoading}
+                    loadError={membersError}
+                    onRetry={() => setMemberReloadKey((value) => value + 1)}
+                  />
                 </section>
               )}
 
               {activeTab === 'activity' && (
                 <section className="workspace-panel">
-                  <div className="workspace-panel-title">
-                    <div>
-                      <h2>Hoạt động</h2>
-                      <p>Lịch sử hoạt động gần đây trong Workspace.</p>
-                    </div>
-                  </div>
-                  <div className="workspace-empty-state">
-                    <div>🕒</div>
-                    <h3>Chưa có hoạt động nào</h3>
-                    <p>
-                      Các hoạt động như tạo tài liệu hoặc chỉnh sửa nội dung sẽ
-                      được hiển thị tại đây.
-                    </p>
-                  </div>
+                  <WorkspaceActivities
+                    key={workspaceId}
+                    workspaceId={workspaceId}
+                  />
                 </section>
               )}
             </>

@@ -35,7 +35,7 @@ Response có thêm role và quyền chỉnh sửa của user hiện tại:
 
 Yêu cầu JWT và membership đang hoạt động. Response trả ticket có hiệu lực 60 giây để frontend dùng khi mở kết nối WebSocket; không dùng JWT đăng nhập lâu hạn trực tiếp trên URL WebSocket.
 
-Trong PoC, endpoint chỉ cấp ticket cho `owner` và `editor`. Viewer chưa được hỗ trợ kết nối WebSocket ở chế độ chỉ đọc.
+Endpoint cấp ticket cho `owner`, `editor` và `viewer`. Viewer nhận nội dung và các thay đổi realtime ở chế độ chỉ xem; không có thanh công cụ chỉnh sửa. Server kiểm tra membership hiện tại khi kết nối và bỏ qua các bản tin SyncStep2/Update từ viewer, kể cả khi client cố tự gửi thay đổi. Quyền của một kết nối đã mở chưa tự cập nhật khi role bị thay đổi; cần kết nối lại.
 
 ## Tạo tài liệu
 

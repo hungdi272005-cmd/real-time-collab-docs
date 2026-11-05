@@ -114,6 +114,37 @@ router.get(
   getWorkspaceDocument
 );
 
+/**
+ * @swagger
+ * /api/workspaces/{workspaceId}/documents/{documentId}/yjs-ticket:
+ *   post:
+ *     summary: Lấy vé kết nối editor realtime (viewer chỉ xem)
+ *     tags: [Documents]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: workspaceId
+ *         required: true
+ *         schema: { type: string }
+ *       - in: path
+ *         name: documentId
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Vé hiệu lực 60 giây cho owner, editor hoặc viewer
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ticket: { type: string }
+ *                 expiresIn: { type: integer, example: 60 }
+ *       401: { description: Chưa đăng nhập }
+ *       403: { description: Không có quyền truy cập Workspace }
+ *       404: { description: Tài liệu không tồn tại hoặc đã bị xóa }
+ */
 router.post(
   '/:documentId/yjs-ticket',
   authenticate,

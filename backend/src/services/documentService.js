@@ -52,11 +52,8 @@ export const getDocument = async (workspaceId, documentId, role) => {
 export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
   ensureValidDocumentId(documentId);
 
-  if (!['owner', 'editor'].includes(role)) {
-    throw createAppError(
-      'PoC hiện chỉ cho phép owner/editor kết nối WebSocket',
-      403
-    );
+  if (!['owner', 'editor', 'viewer'].includes(role)) {
+    throw createAppError('Bạn không có quyền truy cập tài liệu', 403);
   }
 
   if (!process.env.JWT_SECRET) {
