@@ -4,12 +4,12 @@ Tài liệu này mô tả thiết kế **theo đúng trạng thái hiện tại 
 
 ## 1. Vai trò và phân quyền
 
-| Vai trò | Quyền |
-| --- | --- |
+| Vai trò                 | Quyền                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
 | `owner` (chủ workspace) | Toàn quyền: thêm, xoá, đổi quyền thành viên; tạo, đổi tên, xoá tài liệu; chỉnh sửa tài liệu |
-| `editor` | Tạo, đổi tên, xoá và chỉnh sửa tài liệu |
-| `viewer` | Xem danh sách tài liệu và hoạt động |
-| Người ngoài workspace | Bị chặn ở mọi API của workspace (`checkWorkspaceMember`) và ở Yjs WebSocket |
+| `editor`                | Tạo, đổi tên, xoá và chỉnh sửa tài liệu                                                     |
+| `viewer`                | Xem danh sách tài liệu và hoạt động                                                         |
+| Người ngoài workspace   | Bị chặn ở mọi API của workspace (`checkWorkspaceMember`) và ở Yjs WebSocket                 |
 
 Quyền luôn được kiểm tra ở backend (middleware `checkWorkspaceMember`, `requireRole`, và khi xác thực ticket của Yjs server), không chỉ ẩn nút trên giao diện.
 
@@ -34,14 +34,14 @@ flowchart LR
   owner -.kế thừa.-> member
 ```
 
-| Use case | Trạng thái |
-| --- | --- |
-| UC1 Đăng ký, đăng nhập | Đã làm |
-| UC2–UC5 Workspace và tài liệu | Đã làm |
-| UC6 Cùng chỉnh sửa (Yjs) | Đã có PoC; còn thiếu hiển thị người đang tham gia |
-| UC7 Lịch sử hoạt động | Có API, giao diện chưa nối |
-| UC8 Chat | Chưa làm (tuần 6) |
-| UC9–UC10 Quản lý thành viên | Có API, giao diện chưa nối |
+| Use case                      | Trạng thái                                        |
+| ----------------------------- | ------------------------------------------------- |
+| UC1 Đăng ký, đăng nhập        | Đã làm                                            |
+| UC2–UC5 Workspace và tài liệu | Đã làm                                            |
+| UC6 Cùng chỉnh sửa (Yjs)      | Đã có PoC; còn thiếu hiển thị người đang tham gia |
+| UC7 Lịch sử hoạt động         | Có API, giao diện chưa nối                        |
+| UC8 Chat                      | Chưa làm (tuần 6)                                 |
+| UC9–UC10 Quản lý thành viên   | Có API, giao diện chưa nối                        |
 
 ## 3. Kiến trúc
 
@@ -116,30 +116,30 @@ erDiagram
 
 ## 5. API hiện có
 
-| Phương thức | Đường dẫn | Quyền |
-| --- | --- | --- |
-| POST | `/api/auth/register`, `/api/auth/login` | Công khai |
-| GET, POST | `/api/workspaces` | Đã đăng nhập |
-| GET, POST | `/api/workspaces/:workspaceId/members` | Thành viên / owner |
-| PATCH | `/api/workspaces/:workspaceId/members/:userId/role` | owner |
-| DELETE | `/api/workspaces/:workspaceId/members/:userId` | owner |
-| GET | `/api/workspaces/:workspaceId/activities` | Thành viên |
-| GET, POST | `/api/workspaces/:workspaceId/documents` | Thành viên / owner, editor |
-| GET, PATCH, DELETE | `/api/workspaces/:workspaceId/documents/:documentId` | Thành viên / owner, editor |
-| POST | `/api/workspaces/:workspaceId/documents/:documentId/yjs-ticket` | owner, editor |
-| WebSocket | `ws://<host>:1234/document:<documentId>?ticket=...` | Ticket hợp lệ |
+| Phương thức        | Đường dẫn                                                       | Quyền                           |
+| ------------------ | --------------------------------------------------------------- | ------------------------------- |
+| POST               | `/api/auth/register`, `/api/auth/login`                         | Công khai                       |
+| GET, POST          | `/api/workspaces`                                               | Đã đăng nhập                    |
+| GET, POST          | `/api/workspaces/:workspaceId/members`                          | Thành viên / owner              |
+| PATCH              | `/api/workspaces/:workspaceId/members/:userId/role`             | owner                           |
+| DELETE             | `/api/workspaces/:workspaceId/members/:userId`                  | owner                           |
+| GET                | `/api/workspaces/:workspaceId/activities`                       | Thành viên                      |
+| GET, POST          | `/api/workspaces/:workspaceId/documents`                        | Thành viên / owner, editor      |
+| GET, PATCH, DELETE | `/api/workspaces/:workspaceId/documents/:documentId`            | Thành viên / owner, editor      |
+| POST               | `/api/workspaces/:workspaceId/documents/:documentId/yjs-ticket` | owner, editor, viewer (chỉ xem) |
+| WebSocket          | `ws://<host>:1234/document:<documentId>?ticket=...`             | Ticket hợp lệ                   |
 
 Chi tiết request và response: `backend/docs/` và Swagger tại `http://localhost:5000/api-docs`.
 
 ## 6. Giao diện
 
-| Màn hình | Route | Trạng thái |
-| --- | --- | --- |
-| Landing | `/` | Đã làm |
-| Đăng nhập / Đăng ký | `/login`, `/register` | Đã làm |
-| Dashboard: tổng quan, danh sách workspace, tạo workspace | `/dashboard` | Đã làm |
-| Workspace: tổng quan, tài liệu, hoạt động | `/workspaces/:workspaceId` | Tab tài liệu đã nối API; tab hoạt động còn để trống |
-| Editor cộng tác | `/workspaces/:workspaceId/documents/:documentId/editor` | PoC: toolbar cơ bản, trạng thái kết nối |
+| Màn hình                                                 | Route                                                   | Trạng thái                                          |
+| -------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- |
+| Landing                                                  | `/`                                                     | Đã làm                                              |
+| Đăng nhập / Đăng ký                                      | `/login`, `/register`                                   | Đã làm                                              |
+| Dashboard: tổng quan, danh sách workspace, tạo workspace | `/dashboard`                                            | Đã làm                                              |
+| Workspace: tổng quan, tài liệu, hoạt động                | `/workspaces/:workspaceId`                              | Tab tài liệu đã nối API; tab hoạt động còn để trống |
+| Editor cộng tác                                          | `/workspaces/:workspaceId/documents/:documentId/editor` | PoC: toolbar cơ bản, trạng thái kết nối             |
 
 Khung màn hình Editor dự kiến:
 
@@ -161,13 +161,13 @@ Khung màn hình Editor dự kiến:
 docker compose up --build
 ```
 
-| Service | Cổng | Vai trò |
-| --- | --- | --- |
-| `frontend` | 5173 | React (Vite dev server) |
-| `backend` | 5000 | Express API |
-| `yjs` | 1234 | Yjs WebSocket provider |
-| `mongodb` | 27017 | Database |
-| `mongo-express` | 8082 | Xem database |
+| Service         | Cổng  | Vai trò                 |
+| --------------- | ----- | ----------------------- |
+| `frontend`      | 5173  | React (Vite dev server) |
+| `backend`       | 5000  | Express API             |
+| `yjs`           | 1234  | Yjs WebSocket provider  |
+| `mongodb`       | 27017 | Database                |
+| `mongo-express` | 8082  | Xem database            |
 
 Chạy không dùng Docker: `npm run dev` và `npm run dev:yjs` trong `backend/`, rồi `npm run dev` trong `frontend/`.
 
