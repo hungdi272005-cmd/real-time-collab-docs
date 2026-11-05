@@ -8,13 +8,13 @@ import Document from './models/Document.js';
 import DocumentState from './models/DocumentState.js';
 import DocumentUpdate from './models/DocumentUpdate.js';
 import WorkspaceMember from './models/WorkspaceMember.js';
+import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
+import { editorSchema } from './utils/editorSchema.js';
 
 dotenv.config();
 
 const require = createRequire(import.meta.url);
 const Y = require('yjs');
-const { getSchema } = require('@tiptap/core');
-const { StarterKit } = require('@tiptap/starter-kit');
 const {
   prosemirrorJSONToYDoc,
   yDocToProsemirrorJSON,
@@ -24,7 +24,6 @@ const {
   getYDoc,
   setContentInitializor,
   setPersistence,
-  setupWSConnection,
 } = require('y-websocket/bin/utils');
 
 const HOST = process.env.YJS_HOST || '127.0.0.1';
@@ -32,7 +31,6 @@ const PORT = Number(process.env.YJS_PORT || 1234);
 const RESTORE_ORIGIN = Symbol('mongo-restore');
 const persistenceQueues = new Map();
 const compactions = new Map();
-const editorSchema = getSchema([StarterKit]);
 const EMPTY_TIPTAP_DOCUMENT = {
   type: 'doc',
   content: [{ type: 'paragraph' }],
@@ -223,12 +221,15 @@ const authorizeConnection = async (request, roomName) => {
     WorkspaceMember.findOne({
       workspaceId: claims.workspaceId,
       userId: claims.sub,
-      role: { $in: ['owner', 'editor'] },
+      role: { $in: ['owner', 'editor', 'viewer'] },
       isActive: { $ne: false },
-    }).select('_id'),
+    }).select('role'),
   ]);
 
-  return Boolean(document && membership);
+  // Use current membership, never trust a role from an older ticket.
+  return document && membership
+    ? { readOnly: membership.role === 'viewer' }
+    : null;
 };
 
 server.on('upgrade', (request, socket, head) => {
@@ -261,7 +262,10 @@ server.on('upgrade', (request, socket, head) => {
       }
 
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
-        setupWSConnection(webSocket, request, { docName: roomName });
+        setupDocumentConnection(webSocket, request, {
+          docName: roomName,
+          readOnly: authorized.readOnly,
+        });
       });
     })
     .catch((error) => {

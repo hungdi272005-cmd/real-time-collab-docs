@@ -216,7 +216,7 @@ describe('Document API', () => {
     expect(editorResponse.status).toBe(200);
   });
 
-  test('viewer cannot get a Yjs ticket', async () => {
+  test('viewer gets a ticket for read-only realtime access', async () => {
     const document = await createDocumentAsOwner();
 
     const response = await request(app)
@@ -225,7 +225,13 @@ describe('Document API', () => {
       )
       .set('Authorization', `Bearer ${viewerToken}`);
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(200);
+    expect(
+      jwt.verify(response.body.ticket, process.env.JWT_SECRET, {
+        audience: 'yjs-websocket',
+        issuer: 'collab-backend',
+      })
+    ).toMatchObject({ role: 'viewer', documentId: document._id, workspaceId });
   });
 
   test('member can read workspace activities', async () => {
@@ -242,6 +248,40 @@ describe('Document API', () => {
         expect.objectContaining({ action: 'CREATED_DOCUMENT' }),
       ])
     );
+  });
+
+  test('viewer cannot delete a document', async () => {
+    const document = await createDocumentAsOwner();
+    const response = await request(app)
+      .delete(`/api/workspaces/${workspaceId}/documents/${document._id}`)
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(response.status).toBe(403);
+    expect((await Document.findById(document._id)).isDeleted).toBe(false);
+  });
+
+  test('removed viewer cannot get a realtime ticket', async () => {
+    const document = await createDocumentAsOwner();
+    await WorkspaceMember.updateOne(
+      { workspaceId, userId: viewer._id },
+      { isActive: false }
+    );
+    const response = await request(app)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(response.status).toBe(403);
+  });
+
+  test('viewer cannot get a realtime ticket for a deleted document', async () => {
+    const document = await createDocumentAsOwner();
+    await Document.updateOne({ _id: document._id }, { isDeleted: true });
+    const response = await request(app)
+      .post(
+        `/api/workspaces/${workspaceId}/documents/${document._id}/yjs-ticket`
+      )
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(response.status).toBe(404);
   });
 
   test('editor can rename a document', async () => {
