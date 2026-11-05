@@ -1,77 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
 import { documentApi } from '../../api/documentApi';
+import DocumentList from '../../components/workspace/DocumentList';
+import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
 import './Dashboard.css';
-
-const sanitizeEditorHtml = (html) => {
-  const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const allowedTags = new Set([
-    'P',
-    'DIV',
-    'BR',
-    'STRONG',
-    'B',
-    'EM',
-    'I',
-    'U',
-    'H1',
-    'H2',
-    'H3',
-    'UL',
-    'OL',
-    'LI',
-    'BLOCKQUOTE',
-    'A',
-  ]);
-
-  const cleanNode = (node) => {
-    [...node.childNodes].forEach((child) => {
-      if (child.nodeType !== Node.ELEMENT_NODE) return;
-      if (!allowedTags.has(child.tagName)) {
-        cleanNode(child);
-        child.replaceWith(...child.childNodes);
-        return;
-      }
-
-      [...child.attributes].forEach((attribute) => {
-        if (child.tagName === 'A' && attribute.name === 'href') {
-          try {
-            const url = new URL(attribute.value, window.location.origin);
-            if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) {
-              child.removeAttribute(attribute.name);
-            }
-          } catch {
-            child.removeAttribute(attribute.name);
-          }
-        } else if (attribute.name === 'style') {
-          const align = child.style.textAlign;
-          if (['left', 'center', 'right', 'justify'].includes(align)) {
-            child.setAttribute('style', `text-align: ${align}`);
-          } else {
-            child.removeAttribute(attribute.name);
-          }
-        } else {
-          child.removeAttribute(attribute.name);
-        }
-      });
-
-      if (child.tagName === 'A') {
-        child.setAttribute('target', '_blank');
-        child.setAttribute('rel', 'noopener noreferrer');
-      }
-      cleanNode(child);
-    });
-  };
-
-  cleanNode(parsed.body);
-  return parsed.body.innerHTML;
-};
 
 const DashboardPage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [workspaces, setWorkspaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -79,9 +18,17 @@ const DashboardPage = () => {
   const [workspaceName, setWorkspaceName] = useState('');
   const [creating, setCreating] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState('overview');
+  const [currentPage, setCurrentPage] = useState(() =>
+    ['overview', 'workspaces', 'documents', 'activities'].includes(
+      location.state?.page
+    )
+      ? location.state.page
+      : 'overview'
+  );
   const [searchText, setSearchText] = useState('');
-  const [documentWorkspaceId, setDocumentWorkspaceId] = useState('');
+  const [documentWorkspaceId, setDocumentWorkspaceId] = useState(
+    location.state?.workspaceId || ''
+  );
   const [documents, setDocuments] = useState([]);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState('');
@@ -91,20 +38,10 @@ const DashboardPage = () => {
   const [documentTitle, setDocumentTitle] = useState('');
   const [creatingDocument, setCreatingDocument] = useState(false);
   const [createDocumentError, setCreateDocumentError] = useState('');
-  const [openedDocument, setOpenedDocument] = useState(null);
-  const [editorHtml, setEditorHtml] = useState('');
-  const [editorSaveStatus, setEditorSaveStatus] = useState('');
-  const [loadedEditorKey, setLoadedEditorKey] = useState('');
-  const [editorDirty, setEditorDirty] = useState(false);
-  const [editorLoading, setEditorLoading] = useState(false);
-  const [editorLoadError, setEditorLoadError] = useState('');
-  const [editorCanEdit, setEditorCanEdit] = useState(false);
-  const [editorRetryKey, setEditorRetryKey] = useState(0);
-  const editorRef = useRef(null);
-  const editorHtmlRef = useRef('');
-
   useEffect(() => {
-    fetchWorkspaces();
+    const controller = new AbortController();
+    fetchWorkspaces(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const activeWorkspaceId = documentWorkspaceId || workspaces[0]?._id || '';
@@ -119,10 +56,11 @@ const DashboardPage = () => {
     if (currentPage !== 'documents' || !activeWorkspaceId) return;
 
     let isCurrent = true;
+    const controller = new AbortController();
     setDocumentsLoading(true);
     setDocumentsError('');
     documentApi
-      .getDocuments(activeWorkspaceId)
+      .getDocuments(activeWorkspaceId, { signal: controller.signal })
       .then((res) => {
         if (isCurrent) {
           setDocuments(
@@ -144,107 +82,33 @@ const DashboardPage = () => {
 
     return () => {
       isCurrent = false;
+      controller.abort();
     };
   }, [currentPage, activeWorkspaceId, documentReloadKey]);
 
-  useEffect(() => {
-    if (!openedDocument || !activeWorkspaceId) return;
-
-    const storageKey = `syncdoc:draft:${activeWorkspaceId}:${openedDocument._id}`;
-    let isCurrent = true;
-    setEditorLoading(true);
-    setEditorLoadError('');
-    setLoadedEditorKey('');
-    setEditorCanEdit(false);
-    setEditorDirty(false);
-    setEditorSaveStatus('Đang tải nội dung từ máy chủ...');
-
-    documentApi
-      .getDocument(activeWorkspaceId, openedDocument._id)
-      .then((res) => {
-        if (!isCurrent) return;
-        const localDraft = localStorage.getItem(storageKey);
-        const content = localDraft
-          ? sanitizeEditorHtml(localDraft)
-          : sanitizeEditorHtml(res.data.document?.content || '');
-
-        setOpenedDocument(res.data.document || openedDocument);
-        editorHtmlRef.current = content;
-        if (editorRef.current) editorRef.current.innerHTML = content;
-        setEditorHtml(content);
-        setEditorDirty(false);
-        setEditorCanEdit(Boolean(res.data.isEditable));
-        setLoadedEditorKey(storageKey);
-        setEditorSaveStatus(
-          localDraft ? 'Đã tải bản nháp trên thiết bị' : 'Đã mở tài liệu'
-        );
-      })
-      .catch((err) => {
-        if (!isCurrent) return;
-        setEditorLoadError(
-          err.response?.data?.message || 'Không thể tải nội dung tài liệu.'
-        );
-        setEditorSaveStatus('Không thể kết nối máy chủ');
-      })
-      .finally(() => {
-        if (isCurrent) setEditorLoading(false);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [openedDocument?._id, activeWorkspaceId, editorRetryKey]);
-
-  useEffect(() => {
-    if (!openedDocument || !activeWorkspaceId) return;
-
-    const storageKey = `syncdoc:draft:${activeWorkspaceId}:${openedDocument._id}`;
-    if (loadedEditorKey !== storageKey || !editorDirty || !editorCanEdit)
-      return;
-
-    const contentToSave = sanitizeEditorHtml(editorHtml);
-    const timeoutId = window.setTimeout(() => {
-      setEditorSaveStatus('Đang lưu trên thiết bị...');
-      try {
-        localStorage.setItem(storageKey, contentToSave);
-        if (editorHtmlRef.current === editorHtml) setEditorDirty(false);
-        setEditorSaveStatus('Đã lưu trên thiết bị');
-      } catch {
-        setEditorSaveStatus('Không thể lưu trên thiết bị');
-      }
-    }, 500);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [
-    editorHtml,
-    editorDirty,
-    editorCanEdit,
-    openedDocument?._id,
-    activeWorkspaceId,
-    loadedEditorKey,
-  ]);
-
-  const fetchWorkspaces = async () => {
+  const fetchWorkspaces = async (signal) => {
     try {
       setLoading(true);
       setError('');
-      const res = await workspaceApi.getWorkspaces();
+      const res = await workspaceApi.getWorkspaces({ signal });
+      if (signal?.aborted) return;
       setWorkspaces(
         Array.isArray(res.data.workspaces) ? res.data.workspaces : []
       );
     } catch (err) {
+      if (signal?.aborted) return;
       setError(
         err.response?.data?.message ||
           'Không thể tải danh sách Workspace. Vui lòng kiểm tra backend và đăng nhập lại nếu cần.'
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
   const handleCreateWorkspace = async (e) => {
     e.preventDefault();
-    if (!workspaceName.trim()) return;
+    if (!workspaceName.trim() || creating) return;
     try {
       setCreating(true);
       const res = await workspaceApi.createWorkspace({
@@ -269,7 +133,7 @@ const DashboardPage = () => {
   const handleCreateDocument = async (e) => {
     e.preventDefault();
     const title = documentTitle.trim();
-    if (!title || !activeWorkspaceId) return;
+    if (!title || !activeWorkspaceId || creatingDocument) return;
 
     try {
       setCreatingDocument(true);
@@ -308,59 +172,19 @@ const DashboardPage = () => {
     setCurrentPage(page);
   };
 
-  const openDocument = (document) => {
-    setOpenedDocument(document);
-    setCurrentPage('document-detail');
-  };
-
-  const formatEditor = (command, value) => {
-    editorRef.current?.focus();
-    window.document.execCommand(command, false, value);
-    if (editorRef.current) {
-      const content = editorRef.current.innerHTML;
-      editorHtmlRef.current = content;
-      setEditorHtml(content);
-      setEditorDirty(true);
-    }
-  };
-
-  const addEditorLink = () => {
-    const url = window.prompt('Nhập đường dẫn liên kết:');
-    if (url) formatEditor('createLink', url);
-  };
-
-  const handleEditorPaste = (event) => {
-    event.preventDefault();
-    const html = event.clipboardData.getData('text/html');
-    if (html) {
-      formatEditor('insertHTML', sanitizeEditorHtml(html));
-    } else {
-      formatEditor('insertText', event.clipboardData.getData('text/plain'));
-    }
-  };
-
-  const editorText = editorHtml.replace(/<[^>]*>/g, ' ').trim();
-  const editorWordCount = editorText
-    ? editorText.split(/\s+/).filter(Boolean).length
-    : 0;
-  const renderEditorButton = (label, command, value) => (
-    <button
-      type="button"
-      className="editor-tool-button"
-      aria-label={label}
-      title={label}
-      disabled={!editorCanEdit || editorLoading || Boolean(editorLoadError)}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => formatEditor(command, value)}
-    >
-      {label}
-    </button>
-  );
-
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
+  const documentQuery = documentSearchText.toLowerCase();
+  const filteredDocuments = documents.filter((document) =>
+    (document.title || '').toLowerCase().includes(documentQuery)
+  );
   const filteredWorkspaces = workspaces.filter((ws) =>
     (ws.name || '').toLowerCase().includes(searchText.toLowerCase())
   );
+  const showWorkspaceSearch =
+    ['overview', 'workspaces'].includes(currentPage) &&
+    !loading &&
+    !error &&
+    workspaces.length > 0;
 
   const navItems = [
     { id: 'overview', icon: '📊', label: 'Tổng quan' },
@@ -373,7 +197,6 @@ const DashboardPage = () => {
     overview: 'Tổng quan',
     workspaces: 'Workspace của tôi',
     documents: 'Tài liệu',
-    'document-detail': openedDocument?.title || 'Tài liệu',
     activities: 'Hoạt động',
   }[currentPage];
 
@@ -391,7 +214,7 @@ const DashboardPage = () => {
             {navItems.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${currentPage === item.id || (currentPage === 'document-detail' && item.id === 'documents') ? 'active' : ''}`}
+                className={`nav-item ${currentPage === item.id ? 'active' : ''}`}
                 onClick={() => goToPage(item.id)}
               >
                 <span className="item-icon">{item.icon}</span>
@@ -413,15 +236,18 @@ const DashboardPage = () => {
 
       <div className="dashboard-main">
         <header className="dashboard-topbar">
-          <div className="search-box">
-            <span>🔍</span>
-            <input
-              type="text"
-              placeholder="Tìm kiếm workspace..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-            />
-          </div>
+          {showWorkspaceSearch && (
+            <div className="search-box">
+              <span>🔍</span>
+              <input
+                type="search"
+                aria-label="Tìm kiếm workspace"
+                placeholder="Tìm kiếm workspace..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+            </div>
+          )}
           <div className="topbar-actions">
             <div className="profile-menu-container">
               <button
@@ -594,11 +420,7 @@ const DashboardPage = () => {
                         Thử tải lại
                       </button>
                     </div>
-                  ) : documents.filter((doc) =>
-                      (doc.title || '')
-                        .toLowerCase()
-                        .includes(documentSearchText.toLowerCase())
-                    ).length === 0 ? (
+                  ) : filteredDocuments.length === 0 ? (
                     <EmptyState
                       icon="📝"
                       title={
@@ -626,166 +448,16 @@ const DashboardPage = () => {
                       }
                     />
                   ) : (
-                    <div className="document-grid">
-                      {documents
-                        .filter((doc) =>
-                          (doc.title || '')
-                            .toLowerCase()
-                            .includes(documentSearchText.toLowerCase())
-                        )
-                        .map((doc) => (
-                          <button
-                            key={doc._id}
-                            className="document-card"
-                            onClick={() => openDocument(doc)}
-                          >
-                            <span className="document-card-icon">📄</span>
-                            <span className="document-card-main">
-                              <strong>{doc.title}</strong>
-                              <small>
-                                Cập nhật{' '}
-                                {doc.updatedAt
-                                  ? new Date(doc.updatedAt).toLocaleDateString(
-                                      'vi-VN'
-                                    )
-                                  : '—'}
-                              </small>
-                            </span>
-                            <span className="document-open-label">Mở →</span>
-                          </button>
-                        ))}
-                    </div>
+                    <DocumentList
+                      documents={filteredDocuments}
+                      workspaceId={activeWorkspaceId}
+                      canEdit={canCreateInActiveWorkspace}
+                      onDocumentsChange={setDocuments}
+                      layout="grid"
+                    />
                   )}
                 </>
               )}
-            </>
-          )}
-
-          {currentPage === 'document-detail' && openedDocument && (
-            <>
-              <div className="editor-heading">
-                <div>
-                  <button
-                    className="text-action-btn back-action"
-                    onClick={() => goToPage('documents')}
-                  >
-                    ← Tất cả tài liệu
-                  </button>
-                  <h1>{openedDocument.title}</h1>
-                  <p>{activeDocumentWorkspace?.name || 'Workspace'}</p>
-                </div>
-                <div className="editor-save-state">
-                  <span
-                    className={`save-state-dot ${editorSaveStatus.includes('Không') ? 'error' : editorSaveStatus.includes('Đang') ? 'saving' : ''}`}
-                  />
-                  {editorSaveStatus || 'Bản nháp trên thiết bị'}
-                </div>
-              </div>
-              <div
-                className="editor-toolbar"
-                role="toolbar"
-                aria-label="Định dạng tài liệu"
-              >
-                <div className="editor-toolbar-group">
-                  {renderEditorButton('Hoàn tác', 'undo')}
-                  {renderEditorButton('Làm lại', 'redo')}
-                </div>
-                <span className="editor-toolbar-divider" />
-                <select
-                  className="editor-style-select"
-                  aria-label="Kiểu đoạn văn"
-                  defaultValue="p"
-                  disabled={
-                    !editorCanEdit || editorLoading || Boolean(editorLoadError)
-                  }
-                  onChange={(event) =>
-                    formatEditor('formatBlock', event.target.value)
-                  }
-                >
-                  <option value="p">Văn bản thường</option>
-                  <option value="h1">Tiêu đề 1</option>
-                  <option value="h2">Tiêu đề 2</option>
-                  <option value="h3">Tiêu đề 3</option>
-                  <option value="blockquote">Trích dẫn</option>
-                </select>
-                <span className="editor-toolbar-divider" />
-                <div className="editor-toolbar-group">
-                  {renderEditorButton('In đậm', 'bold')}
-                  {renderEditorButton('In nghiêng', 'italic')}
-                  {renderEditorButton('Gạch chân', 'underline')}
-                  {renderEditorButton('Bỏ định dạng', 'removeFormat')}
-                </div>
-                <span className="editor-toolbar-divider" />
-                <div className="editor-toolbar-group">
-                  {renderEditorButton(
-                    'Danh sách dấu đầu dòng',
-                    'insertUnorderedList'
-                  )}
-                  {renderEditorButton('Danh sách đánh số', 'insertOrderedList')}
-                  <button
-                    type="button"
-                    className="editor-tool-button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={addEditorLink}
-                    disabled={
-                      !editorCanEdit ||
-                      editorLoading ||
-                      Boolean(editorLoadError)
-                    }
-                    title="Thêm liên kết"
-                  >
-                    Liên kết
-                  </button>
-                </div>
-                <span className="editor-toolbar-divider" />
-                <div className="editor-toolbar-group">
-                  {renderEditorButton('Căn trái', 'justifyLeft')}
-                  {renderEditorButton('Căn giữa', 'justifyCenter')}
-                  {renderEditorButton('Căn phải', 'justifyRight')}
-                </div>
-              </div>
-
-              <div className="editor-workspace">
-                <div
-                  ref={editorRef}
-                  className="document-editable-page"
-                  contentEditable={
-                    editorCanEdit && !editorLoading && !editorLoadError
-                  }
-                  suppressContentEditableWarning
-                  role="textbox"
-                  aria-label="Nội dung tài liệu"
-                  aria-multiline="true"
-                  data-placeholder="Bắt đầu viết nội dung..."
-                  onPaste={handleEditorPaste}
-                  onInput={(event) => {
-                    const content = event.currentTarget.innerHTML;
-                    editorHtmlRef.current = content;
-                    setEditorHtml(content);
-                    setEditorDirty(true);
-                  }}
-                />
-                {editorLoading && (
-                  <div className="editor-loading-overlay">
-                    Đang tải nội dung từ máy chủ...
-                  </div>
-                )}
-                {editorLoadError && (
-                  <div className="editor-loading-overlay editor-error-overlay">
-                    <p>{editorLoadError}</p>
-                    <button
-                      className="btn-submit"
-                      onClick={() => setEditorRetryKey((key) => key + 1)}
-                    >
-                      Thử tải lại
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="editor-footer">
-                <span>{editorWordCount} từ</span>
-                <span>{editorText.length} ký tự</span>
-              </div>
             </>
           )}
 
@@ -797,11 +469,38 @@ const DashboardPage = () => {
                   <p>Theo dõi các hoạt động gần đây trong Workspace.</p>
                 </div>
               </div>
-              <EmptyState
-                icon="📋"
-                title="Chưa có hoạt động"
-                description="Các hoạt động gần đây của workspace sẽ hiển thị tại đây."
-              />
+              {loading ? (
+                <p role="status">Đang tải workspace...</p>
+              ) : workspaces.length === 0 ? (
+                <EmptyState
+                  icon="📋"
+                  title="Bạn chưa có workspace"
+                  description="Tạo hoặc tham gia workspace để xem hoạt động."
+                />
+              ) : (
+                <>
+                  <div className="document-toolbar">
+                    <label htmlFor="activity-workspace">Workspace</label>
+                    <select
+                      id="activity-workspace"
+                      value={activeWorkspaceId}
+                      onChange={(event) =>
+                        setDocumentWorkspaceId(event.target.value)
+                      }
+                    >
+                      {workspaces.map((workspace) => (
+                        <option key={workspace._id} value={workspace._id}>
+                          {workspace.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <WorkspaceActivities
+                    key={activeWorkspaceId}
+                    workspaceId={activeWorkspaceId}
+                  />
+                </>
+              )}
             </>
           )}
         </main>
@@ -928,7 +627,7 @@ const DashboardPage = () => {
       return (
         <div className="workspace-error">
           <p>{error}</p>
-          <button className="btn-submit" onClick={fetchWorkspaces}>
+          <button className="btn-submit" onClick={() => fetchWorkspaces()}>
             Thử tải lại
           </button>
         </div>
