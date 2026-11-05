@@ -1,29 +1,62 @@
-version: '3.8'
-
 services:
-  # frontend:
-  #   build: ./frontend
-  #   ports:
-  #     - "5173:5173"
-  #   volumes:
-  #     - ./frontend:/app
-  #     - /app/node_modules
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+      - yjs
 
-  # backend:
-  #   build: ./backend
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     - MONGODB_URI=mongodb://mongodb:27017/collab_db
-  #   depends_on:
-  #     - mongodb
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/collab_db
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  # Yjs WebSocket provider: đồng bộ nội dung tài liệu giữa các trình duyệt
+  yjs:
+    build:
+      context: ./backend
+    command: ["node", "src/yjsServer.js"]
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      YJS_HOST: 0.0.0.0
+      YJS_PORT: 1234
+      MONGODB_URI: mongodb://mongodb:27017/collab_db
+    ports:
+      - "1234:1234"
+    depends_on:
+      mongodb:
+        condition: service_healthy
 
   mongodb:
-    image: mongo:latest
+    image: mongo:9.0.4
+    restart: unless-stopped
     ports:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   # Giao diện Web để xem Database MongoDB
   mongo-express:
@@ -31,7 +64,7 @@ services:
     ports:
       - "8082:8081"
     environment:
-      - ME_CONFIG_MONGODB_SERVER=mongodb
+      - ME_CONFIG_MONGODB_URL=mongodb://mongodb:27017
     depends_on:
       - mongodb
 

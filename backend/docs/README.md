@@ -1,0 +1,56 @@
+# Backend API Documentation
+
+Tài liệu mô tả các API của backend cho frontend và các thành viên trong nhóm.
+
+## Thông tin chung
+
+- Base URL khi chạy local: `http://localhost:5000`
+- Swagger UI: `http://localhost:5000/api-docs/`
+- Định dạng request/response: `application/json`
+- Các API yêu cầu đăng nhập dùng header:
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+## Danh sách tài liệu
+
+- [Auth API](./auth-api.md)
+- [Workspace API](./workspace-api.md)
+- [Member API](./member-api.md)
+- [Document API](./document-api.md)
+- [Activity API](./activity-api.md)
+
+## Chạy thử Yjs WebSocket
+
+Yjs WebSocket chạy như một tiến trình riêng và dùng cùng MongoDB với Express. Cấu hình `MONGODB_URI`, `JWT_SECRET`, `YJS_HOST` (mặc định `127.0.0.1`) và `YJS_PORT` (mặc định `1234`) trong `backend/.env`.
+
+Chạy Express và Yjs server ở hai terminal:
+
+```powershell
+npm --prefix backend run dev
+npm --prefix backend run dev:yjs
+```
+
+Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
+
+## Quy ước quyền
+
+| Role     | Quyền chính                                          |
+| -------- | ---------------------------------------------------- |
+| `owner`  | Quản lý workspace, member, document                  |
+| `editor` | Xem, tạo, đổi tên và xóa document; có thể mời member |
+| `viewer` | Xem workspace, member, document và activity          |
+
+`isEditable` là trường được tính trong response của API mở tài liệu. Trường này là `true` với `owner`/`editor` và `false` với `viewer`; không lưu thành một field riêng trong database.
+
+## Mã lỗi thường gặp
+
+| Mã    | Ý nghĩa                                    |
+| ----- | ------------------------------------------ |
+| `400` | Dữ liệu gửi lên không hợp lệ               |
+| `401` | Thiếu hoặc sai JWT token                   |
+| `403` | Không có quyền truy cập hoặc không đủ role |
+| `404` | Không tìm thấy tài nguyên                  |
+| `409` | Tài nguyên đã tồn tại                      |
+| `500` | Lỗi server                                 |

@@ -28,7 +28,8 @@ const LoginPage = () => {
       login(response.data.user, response.data.token);
       navigate('/dashboard');
     } catch (err) {
-      const message = err.response?.data?.message || 'Đăng nhập thất bại. Vui lòng thử lại!';
+      const message =
+        err.response?.data?.message || 'Đăng nhập thất bại. Vui lòng thử lại!';
       setError(message);
     } finally {
       setLoading(false);
@@ -48,7 +49,8 @@ const LoginPage = () => {
           <div className="brand-hero-text" style={{ marginTop: '48px' }}>
             <h1>Cùng làm việc trên một tài liệu chung.</h1>
             <p>
-              Đồng bộ hóa thay đổi tức thì, kết nối các thành viên và hoàn thành công việc nhanh hơn bao giờ hết.
+              Đồng bộ hóa thay đổi tức thì, kết nối các thành viên và hoàn thành
+              công việc nhanh hơn bao giờ hết.
             </p>
 
             <div className="brand-features-list">
@@ -83,7 +85,9 @@ const LoginPage = () => {
 
         <div className="auth-form-box">
           <h2 className="form-title">Đăng Nhập</h2>
-          <p className="form-subtitle">Chào mừng trở lại! Đăng nhập để tiếp tục làm việc.</p>
+          <p className="form-subtitle">
+            Chào mừng trở lại! Đăng nhập để tiếp tục làm việc.
+          </p>
 
           {error && <div className="auth-alert error">{error}</div>}
 
@@ -119,7 +123,7 @@ const LoginPage = () => {
                   type="button"
                   className="toggle-password-btn"
                   onClick={() => setShowPassword(!showPassword)}
-                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
                   {showPassword ? '👁️' : '🔒'}
                 </button>

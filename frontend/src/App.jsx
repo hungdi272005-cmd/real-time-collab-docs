@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/Landing/LandingPage';
 import LoginPage from './pages/Auth/LoginPage';
 import RegisterPage from './pages/Auth/RegisterPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
+import WorkspacePage from './pages/Dashboard/WorkspacePage';
 import { useAuth } from './context/AuthContext';
+const EditorPoc = lazy(() => import('./pages/Editor/EditorPoc'));
+const CollaborativeEditor = lazy(
+  () => import('./pages/Editor/CollaborativeEditor')
+);
 
 // ProtectedRoute: Chỉ cho phép truy cập nếu đã đăng nhập
 const ProtectedRoute = ({ children }) => {
@@ -14,27 +19,47 @@ const ProtectedRoute = ({ children }) => {
 
 function App() {
   return (
-    <Routes>
-      {/* Trang chủ Landing Page giới thiệu sản phẩm */}
-      <Route path="/" element={<LandingPage />} />
+    <Suspense fallback={<p role="status">Đang tải trang...</p>}>
+      <Routes>
+        {/* Trang chủ Landing Page giới thiệu sản phẩm */}
+        <Route path="/" element={<LandingPage />} />
 
-      {/* Trang Đăng nhập & Đăng ký */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+        {/* Trang Đăng nhập & Đăng ký */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
 
-      {/* Trang quản lý Workspace (Bảo vệ: phải có tài khoản mới vào được) */}
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
+        {/* Trang quản lý Workspace (Bảo vệ: phải có tài khoản mới vào được) */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/workspaces/:workspaceId"
+          element={
+            <ProtectedRoute>
+              <WorkspacePage />
+            </ProtectedRoute>
+          }
+        />
 
-      {/* Mọi route không tồn tại đều chuyển về trang chủ */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="/editor-poc" element={<EditorPoc />} />
+        <Route
+          path="/workspaces/:workspaceId/documents/:documentId/editor"
+          element={
+            <ProtectedRoute>
+              <CollaborativeEditor />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Mọi route không tồn tại đều chuyển về trang chủ */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
 

@@ -4,7 +4,12 @@ import { authApi } from '../../api/authApi';
 import './Auth.css';
 
 const RegisterPage = () => {
-  const [formData, setFormData] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -33,13 +38,17 @@ const RegisterPage = () => {
     try {
       const { name, email, password } = formData;
       const response = await authApi.register({ name, email, password });
-      
-      setSuccess(response.data.message || 'Đăng ký thành công! Đang chuyển hướng...');
+
+      setSuccess(
+        response.data.message || 'Đăng ký thành công! Đang chuyển hướng...'
+      );
       setTimeout(() => {
         navigate('/login');
       }, 1500);
     } catch (err) {
-      const message = err.response?.data?.message || 'Đăng ký thất bại. Vui lòng kiểm tra lại!';
+      const message =
+        err.response?.data?.message ||
+        'Đăng ký thất bại. Vui lòng kiểm tra lại!';
       setError(message);
     } finally {
       setLoading(false);
@@ -59,7 +68,8 @@ const RegisterPage = () => {
           <div className="brand-hero-text" style={{ marginTop: '48px' }}>
             <h1>Bắt đầu không gian làm việc của bạn.</h1>
             <p>
-              Tạo tài khoản miễn phí để thiết lập Workspace, mời các thành viên và cộng tác soạn thảo tài liệu.
+              Tạo tài khoản miễn phí để thiết lập Workspace, mời các thành viên
+              và cộng tác soạn thảo tài liệu.
             </p>
 
             <div className="brand-features-list">
@@ -94,7 +104,9 @@ const RegisterPage = () => {
 
         <div className="auth-form-box">
           <h2 className="form-title">Tạo Tài Khoản</h2>
-          <p className="form-subtitle">Điền thông tin bên dưới để bắt đầu sử dụng SyncDoc</p>
+          <p className="form-subtitle">
+            Điền thông tin bên dưới để bắt đầu sử dụng SyncDoc
+          </p>
 
           {error && <div className="auth-alert error">{error}</div>}
           {success && <div className="auth-alert success">{success}</div>}
@@ -146,13 +158,14 @@ const RegisterPage = () => {
                   type="button"
                   className="toggle-password-btn"
                   onClick={() => setShowPassword(!showPassword)}
-                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
                   {showPassword ? '👁️' : '🔒'}
                 </button>
               </div>
               <div className="password-rules-box">
-                ℹ️ Mật khẩu tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt (@$!%*?&).
+                ℹ️ Mật khẩu tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký
+                tự đặc biệt (@$!%*?&).
               </div>
             </div>
 
