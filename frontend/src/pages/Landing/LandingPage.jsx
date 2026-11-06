@@ -44,9 +44,7 @@ const LandingPage = () => {
       {/* 2. Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
-          <h1 className="hero-title">
-            Tài liệu chung, cập nhật cùng lúc.
-          </h1>
+          <h1 className="hero-title">Tài liệu chung, cập nhật cùng lúc.</h1>
           <p className="hero-desc">
             Tạo workspace cho nhóm, lưu tài liệu tập trung và cùng chỉnh sửa
             trong một nơi.
@@ -65,7 +63,6 @@ const LandingPage = () => {
             )}
           </div>
         </div>
-
       </section>
 
       {/* 3. Tính năng cốt lõi */}
@@ -87,8 +84,8 @@ const LandingPage = () => {
           <div className="feature-card">
             <h3>Tài liệu theo workspace</h3>
             <p>
-              Tạo và tìm tài liệu trong workspace của từng nhóm, thay vì lưu
-              rải rác ở nhiều nơi.
+              Tạo và tìm tài liệu trong workspace của từng nhóm, thay vì lưu rải
+              rác ở nhiều nơi.
             </p>
           </div>
 

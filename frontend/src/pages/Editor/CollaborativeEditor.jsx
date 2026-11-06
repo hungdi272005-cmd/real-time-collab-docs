@@ -235,7 +235,10 @@ const ConnectedEditor = ({
               </span>
             )}
           </div>
-          <div className="sync-editor-presence" aria-label="Người trong tài liệu">
+          <div
+            className="sync-editor-presence"
+            aria-label="Người trong tài liệu"
+          >
             <span>{presence.length} người</span>
             <div className="sync-editor-avatars">
               {presence.slice(0, 6).map((person) => (

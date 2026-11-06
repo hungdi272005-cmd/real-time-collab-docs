@@ -2,7 +2,8 @@ import { useTheme } from '../context/ThemeContext';
 
 export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const nextLabel = theme === 'light' ? 'Bật giao diện tối' : 'Bật giao diện sáng';
+  const nextLabel =
+    theme === 'light' ? 'Bật giao diện tối' : 'Bật giao diện sáng';
   return (
     <button
       type="button"

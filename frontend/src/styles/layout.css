@@ -104,7 +104,9 @@
 .workspace-card,
 .document-card,
 .workspace-document-card {
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .document-card-icon,
@@ -874,7 +876,9 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .dashboard-layout:not(.sync-editor-layout) .dashboard-sidebar > div:first-child {
+  .dashboard-layout:not(.sync-editor-layout)
+    .dashboard-sidebar
+    > div:first-child {
     display: flex;
     min-width: 0;
     flex: 1;
