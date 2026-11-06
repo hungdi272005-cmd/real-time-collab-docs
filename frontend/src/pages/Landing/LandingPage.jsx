@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import ThemeToggle from '../../components/ThemeToggle';
 import './Landing.css';
 
 const LandingPage = () => {
@@ -12,7 +13,6 @@ const LandingPage = () => {
       <header className="landing-navbar">
         <div className="nav-container">
           <Link to="/" className="brand-logo">
-            <span className="logo-icon">📝</span>
             <span className="logo-text">SyncDoc</span>
           </Link>
 
@@ -22,6 +22,7 @@ const LandingPage = () => {
           </nav>
 
           <div className="nav-actions">
+            <ThemeToggle />
             {isAuthenticated ? (
               <Link to="/dashboard" className="btn btn-primary">
                 Vào Không Gian Làm Việc ({user?.name})
@@ -43,26 +44,19 @@ const LandingPage = () => {
       {/* 2. Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
-          <div className="hero-badge">
-            ✨ Nền tảng soạn thảo cộng tác thời gian thực
-          </div>
           <h1 className="hero-title">
-            Cùng viết. Cùng trao đổi.
-            <br />
-            <span className="highlight-text">Cùng hoàn thành.</span>
+            Tài liệu chung, cập nhật cùng lúc.
           </h1>
           <p className="hero-desc">
-            Xây dựng không gian làm việc tập trung cho nhóm. Tạo tài liệu trực
-            tuyến, đồng bộ chỉnh sửa tức thì và trao đổi liền mạch mà không lo
-            mất nội dung.
+            Tạo workspace cho nhóm, lưu tài liệu tập trung và cùng chỉnh sửa
+            trong một nơi.
           </p>
           <div className="hero-cta-group">
             <Link
               to={isAuthenticated ? '/dashboard' : '/register'}
               className="btn btn-primary btn-lg"
             >
-              {isAuthenticated ? 'Đến Trang Làm Việc' : 'Bắt đầu miễn phí ngay'}{' '}
-              →
+              {isAuthenticated ? 'Mở workspace' : 'Tạo tài khoản'}
             </Link>
             {!isAuthenticated && (
               <Link to="/login" className="btn btn-secondary btn-lg">
@@ -72,104 +66,37 @@ const LandingPage = () => {
           </div>
         </div>
 
-        {/* Minh họa Mockup Trình soạn thảo trực quan */}
-        <div className="hero-mockup-wrapper">
-          <div className="mockup-window">
-            <div className="mockup-header">
-              <div className="window-dots">
-                <span className="dot red"></span>
-                <span className="dot yellow"></span>
-                <span className="dot green"></span>
-              </div>
-              <div className="mockup-title">Kế hoạch phát triển dự án.doc</div>
-              <div className="active-avatars">
-                <span
-                  className="avatar avatar-1"
-                  title="Nguyễn Văn A (Đang sửa)"
-                >
-                  A
-                </span>
-                <span className="avatar avatar-2" title="Trần Văn B (Online)">
-                  B
-                </span>
-                <span className="badge-live">● Đang đồng bộ</span>
-              </div>
-            </div>
-
-            <div className="mockup-body">
-              <div className="editor-sim">
-                <p className="line-1">
-                  <strong>1. Mục tiêu cốt lõi:</strong>
-                </p>
-                <p className="line-2">
-                  Xây dựng hệ thống cho phép nhiều thành viên cùng gõ đồng thời
-                  trên một tài liệu...
-                </p>
-                {/* Con trỏ người dùng minh họa Yjs */}
-                <div className="user-cursor cursor-blue">
-                  <span className="cursor-flag">Nguyễn Văn A</span>
-                </div>
-                <p className="line-3">
-                  Sử dụng công nghệ Yjs (CRDT) và Socket.IO để dữ liệu đạt độ
-                  trễ thấp nhất.
-                </p>
-                <div className="user-cursor cursor-green">
-                  <span className="cursor-flag">Trần Văn B</span>
-                </div>
-              </div>
-
-              {/* Khung chat nhóm nhỏ minh họa */}
-              <div className="chat-preview-box">
-                <div className="chat-preview-header">💬 Chat Workspace</div>
-                <div className="chat-msg">
-                  <strong>A:</strong> Mình vừa bổ sung mục 1 rồi nhé!
-                </div>
-                <div className="chat-msg">
-                  <strong>B:</strong> Ok, để mình cập nhật phần 2.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* 3. Tính năng cốt lõi */}
       <section id="features" className="features-section">
         <div className="section-header">
-          <h2>Tính năng nổi bật</h2>
-          <p>
-            Mọi công cụ cần thiết để nhóm bạn cộng tác tài liệu hiệu quả nhất
-          </p>
+          <h2>Công cụ làm việc</h2>
+          <p>Những chức năng chính trong một workspace.</p>
         </div>
 
         <div className="features-grid">
           <div className="feature-card">
-            <div className="feature-icon">⚡</div>
-            <h3>Chỉnh sửa cùng nhau</h3>
+            <h3>Đồng chỉnh sửa</h3>
             <p>
-              Nhiều thành viên cùng thao tác trên một tài liệu đồng thời. Con
-              trỏ soạn thảo của từng người được hiển thị trực quan theo thời
-              gian thực.
+              Thành viên có quyền có thể cùng sửa một tài liệu và thấy thay đổi
+              ngay khi chúng được cập nhật.
             </p>
           </div>
 
           <div className="feature-card">
-            <div className="feature-icon">🔄</div>
-            <h3>Cập nhật trực tiếp</h3>
+            <h3>Tài liệu theo workspace</h3>
             <p>
-              Tận dụng sức mạnh của Yjs và WebSockets. Mọi thay đổi về câu chữ
-              đều được tự động hợp nhất và lưu bền vững, không bao giờ mất dữ
-              liệu.
+              Tạo và tìm tài liệu trong workspace của từng nhóm, thay vì lưu
+              rải rác ở nhiều nơi.
             </p>
           </div>
 
           <div className="feature-card">
-            <div className="feature-icon">💬</div>
-            <h3>Trao đổi trong Workspace</h3>
+            <h3>Thành viên và quyền</h3>
             <p>
-              Tích hợp sẵn khung chat và thông báo trạng thái online ngay bên
-              cạnh tài liệu. Thảo luận nhanh chóng mà không cần chuyển đổi ứng
-              dụng.
+              Quản lý thành viên, quyền truy cập và theo dõi hoạt động trong
+              workspace.
             </p>
           </div>
         </div>
@@ -191,7 +118,6 @@ const LandingPage = () => {
               chỉ trong vài giây.
             </p>
           </div>
-          <div className="step-arrow">→</div>
           <div className="step-card">
             <div className="step-number">2</div>
             <h4>Mời thành viên</h4>
@@ -200,7 +126,6 @@ const LandingPage = () => {
               cùng thảo luận.
             </p>
           </div>
-          <div className="step-arrow">→</div>
           <div className="step-card">
             <div className="step-number">3</div>
             <h4>Cùng tạo & Chỉnh sửa</h4>
@@ -215,10 +140,7 @@ const LandingPage = () => {
       {/* 5. Footer */}
       <footer className="landing-footer">
         <div className="footer-content">
-          <div className="footer-brand">
-            <span className="logo-icon">📝</span>
-            <span className="logo-text">SyncDoc</span>
-          </div>
+          <div className="footer-brand">SyncDoc</div>
           <p>
             © 2026 SyncDoc - Đồ án Hệ thống cộng tác chỉnh sửa tài liệu trực
             tuyến theo thời gian thực.

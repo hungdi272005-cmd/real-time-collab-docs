@@ -32,14 +32,6 @@ export default function DocumentList({
           >
             <span
               className={
-                grid ? 'document-card-icon' : 'workspace-document-icon'
-              }
-              aria-hidden="true"
-            >
-              📄
-            </span>
-            <span
-              className={
                 grid ? 'document-card-main' : 'workspace-document-info'
               }
             >
@@ -56,7 +48,7 @@ export default function DocumentList({
                 grid ? 'document-open-label' : 'workspace-document-open'
               }
             >
-              Mở →
+              Mở
             </span>
           </button>
           {canEdit && (

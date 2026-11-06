@@ -1,4 +1,3 @@
-/* Dashboard.css - Giao diện SaaS Đẳng cấp & Hiện đại */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -14,9 +13,7 @@
   color: #f8fafc;
 }
 
-/* ========================================= */
 /* 1. THANH BÊN (SIDEBAR)                   */
-/* ========================================= */
 .dashboard-sidebar {
   width: 260px;
   background-color: #0f172a;
@@ -152,9 +149,7 @@
   text-overflow: ellipsis;
 }
 
-/* ========================================= */
 /* 2. KHU VỰC NỘI DUNG CHÍNH (MAIN)          */
-/* ========================================= */
 .dashboard-main {
   flex: 1;
   display: flex;
@@ -475,9 +470,8 @@
   margin-bottom: 16px;
 }
 
-/* ========================================= */
 /* 3. MODAL POP-UP TẠO WORKSPACE             */
-/* ========================================= */
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -593,9 +587,8 @@
   cursor: not-allowed;
 }
 
-/* ========================================= */
-/* 📱 RESPONSIVE CHO DASHBOARD               */
-/* ========================================= */
+/* RESPONSIVE CHO DASHBOARD               */
+
 @media (max-width: 900px) {
   .dashboard-sidebar {
     width: 70px;

@@ -5,6 +5,7 @@ import { workspaceApi } from '../../api/workspaceApi';
 import { documentApi } from '../../api/documentApi';
 import DocumentList from '../../components/workspace/DocumentList';
 import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
+import ThemeToggle from '../../components/ThemeToggle';
 import './Dashboard.css';
 
 const DashboardPage = () => {
@@ -99,7 +100,7 @@ const DashboardPage = () => {
       if (signal?.aborted) return;
       setError(
         err.response?.data?.message ||
-          'Không thể tải danh sách Workspace. Vui lòng kiểm tra backend và đăng nhập lại nếu cần.'
+          'Không thể tải danh sách Workspace. Vui lòng đăng nhập lại.'
       );
     } finally {
       if (!signal?.aborted) setLoading(false);
@@ -173,6 +174,7 @@ const DashboardPage = () => {
   };
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
+  const userId = user?.id || user?._id || 'Không có ID';
   const documentQuery = documentSearchText.toLowerCase();
   const filteredDocuments = documents.filter((document) =>
     (document.title || '').toLowerCase().includes(documentQuery)
@@ -187,10 +189,10 @@ const DashboardPage = () => {
     workspaces.length > 0;
 
   const navItems = [
-    { id: 'overview', icon: '📊', label: 'Tổng quan' },
-    { id: 'workspaces', icon: '👥', label: 'Workspace' },
-    { id: 'documents', icon: '📄', label: 'Tài liệu' },
-    { id: 'activities', icon: '🕒', label: 'Hoạt động' },
+    { id: 'overview', label: 'Tổng quan' },
+    { id: 'workspaces', label: 'Workspace' },
+    { id: 'documents', label: 'Tài liệu' },
+    { id: 'activities', label: 'Hoạt động' },
   ];
 
   const pageTitle = {
@@ -206,7 +208,6 @@ const DashboardPage = () => {
         <div>
           <div className="sidebar-header">
             <div className="sidebar-logo">
-              <span className="logo-icon">📝</span>
               <span className="logo-text">SyncDoc</span>
             </div>
           </div>
@@ -217,7 +218,6 @@ const DashboardPage = () => {
                 className={`nav-item ${currentPage === item.id ? 'active' : ''}`}
                 onClick={() => goToPage(item.id)}
               >
-                <span className="item-icon">{item.icon}</span>
                 <span>{item.label}</span>
               </button>
             ))}
@@ -238,7 +238,6 @@ const DashboardPage = () => {
         <header className="dashboard-topbar">
           {showWorkspaceSearch && (
             <div className="search-box">
-              <span>🔍</span>
               <input
                 type="search"
                 aria-label="Tìm kiếm workspace"
@@ -249,6 +248,7 @@ const DashboardPage = () => {
             </div>
           )}
           <div className="topbar-actions">
+            <ThemeToggle />
             <div className="profile-menu-container">
               <button
                 className="profile-trigger-btn"
@@ -265,12 +265,16 @@ const DashboardPage = () => {
                   <div className="dropdown-user-header">
                     <div className="dropdown-user-name">{user?.name}</div>
                     <div className="dropdown-user-email">{user?.email}</div>
+                    <div className="dropdown-user-id">
+                      <span>User ID</span>
+                      <code>{userId}</code>
+                    </div>
                   </div>
                   <button
                     className="dropdown-item logout"
                     onClick={handleLogout}
                   >
-                    <span>🚪</span> Đăng xuất
+                    Đăng xuất
                   </button>
                 </div>
               )}
@@ -283,16 +287,14 @@ const DashboardPage = () => {
             <>
               <div className="welcome-banner">
                 <div className="welcome-text">
-                  <h1>Xin chào, {user?.name}! 👋</h1>
-                  <p>
-                    Chào mừng bạn trở lại. Bạn muốn tiếp tục dự án nào hôm nay?
-                  </p>
+                  <h1>Xin chào, {user?.name}</h1>
+                  <p></p>
                 </div>
                 <button
                   className="create-workspace-btn"
                   onClick={() => setIsModalOpen(true)}
                 >
-                  <span>➕</span> Tạo Workspace mới
+                  Tạo Workspace
                 </button>
               </div>
               <section className="dashboard-section">
@@ -302,7 +304,7 @@ const DashboardPage = () => {
                     className="text-action-btn"
                     onClick={() => goToPage('workspaces')}
                   >
-                    Xem tất cả →
+                    Xem tất cả
                   </button>
                 </div>
                 {renderWorkspaceList()}
@@ -312,7 +314,6 @@ const DashboardPage = () => {
                   <h2>Tài liệu gần đây</h2>
                 </div>
                 <EmptyState
-                  icon="📝"
                   title="Chưa có tài liệu nào gần đây"
                   description="Mở khu vực tài liệu để xem hoặc tạo tài liệu trong workspace của bạn."
                   action={
@@ -320,7 +321,7 @@ const DashboardPage = () => {
                       className="text-action-btn"
                       onClick={() => goToPage('documents')}
                     >
-                      Đi đến tài liệu →
+                      Đi đến tài liệu
                     </button>
                   }
                 />
@@ -333,13 +334,13 @@ const DashboardPage = () => {
               <div className="page-heading-row">
                 <div>
                   <h1>{pageTitle}</h1>
-                  <p>Quản lý và mở các không gian làm việc của bạn.</p>
+                  <p></p>
                 </div>
                 <button
                   className="create-workspace-btn"
                   onClick={() => setIsModalOpen(true)}
                 >
-                  ➕ Tạo Workspace mới
+                  Tạo Workspace
                 </button>
               </div>
               {renderWorkspaceList()}
@@ -350,8 +351,8 @@ const DashboardPage = () => {
             <>
               <div className="page-heading-row">
                 <div>
-                  <h1>📄 Tài liệu</h1>
-                  <p>Quản lý tài liệu trong workspace đã chọn.</p>
+                  <h1>Tài liệu</h1>
+                  <p></p>
                 </div>
                 {workspaces.length > 0 &&
                   !loading &&
@@ -363,7 +364,7 @@ const DashboardPage = () => {
                         setIsCreateDocumentOpen(true);
                       }}
                     >
-                      ➕ Tạo tài liệu
+                      Tạo tài liệu
                     </button>
                   )}
               </div>
@@ -371,7 +372,6 @@ const DashboardPage = () => {
                 <div className="workspace-message">Đang tải workspace...</div>
               ) : workspaces.length === 0 ? (
                 <EmptyState
-                  icon="📁"
                   title="Bạn chưa có workspace"
                   description="Tạo hoặc tham gia một workspace trước khi tạo tài liệu."
                   action={
@@ -422,7 +422,6 @@ const DashboardPage = () => {
                     </div>
                   ) : filteredDocuments.length === 0 ? (
                     <EmptyState
-                      icon="📝"
                       title={
                         documentSearchText
                           ? 'Không tìm thấy tài liệu'
@@ -442,7 +441,7 @@ const DashboardPage = () => {
                             className="create-workspace-btn"
                             onClick={() => setIsCreateDocumentOpen(true)}
                           >
-                            ➕ Tạo tài liệu
+                            Tạo tài liệu
                           </button>
                         )
                       }
@@ -465,7 +464,7 @@ const DashboardPage = () => {
             <>
               <div className="page-heading-row">
                 <div>
-                  <h1>🕒 Hoạt động</h1>
+                  <h1>Hoạt động</h1>
                   <p>Theo dõi các hoạt động gần đây trong Workspace.</p>
                 </div>
               </div>
@@ -473,7 +472,6 @@ const DashboardPage = () => {
                 <p role="status">Đang tải workspace...</p>
               ) : workspaces.length === 0 ? (
                 <EmptyState
-                  icon="📋"
                   title="Bạn chưa có workspace"
                   description="Tạo hoặc tham gia workspace để xem hoạt động."
                 />
@@ -635,7 +633,6 @@ const DashboardPage = () => {
     if (filteredWorkspaces.length === 0) {
       return (
         <EmptyState
-          icon="📂"
           title={
             searchText
               ? 'Không tìm thấy Workspace phù hợp'
@@ -652,7 +649,7 @@ const DashboardPage = () => {
                 className="create-workspace-btn"
                 onClick={() => setIsModalOpen(true)}
               >
-                ➕ Tạo Workspace ngay
+                Tạo Workspace ngay
               </button>
             ) : null
           }
@@ -669,7 +666,6 @@ const DashboardPage = () => {
             onClick={() => openWorkspace(ws)}
           >
             <div className="workspace-card-top">
-              <div className="workspace-icon-box">📁</div>
               <div className="workspace-card-info">
                 <div className="workspace-title">{ws.name}</div>
                 <span className="workspace-role-badge">
@@ -684,7 +680,7 @@ const DashboardPage = () => {
                   ? new Date(ws.createdAt).toLocaleDateString('vi-VN')
                   : '—'}
               </span>
-              <span className="workspace-open-label">Mở Workspace →</span>
+              <span className="workspace-open-label">Mở Workspace</span>
             </div>
           </button>
         ))}
@@ -693,9 +689,8 @@ const DashboardPage = () => {
   }
 };
 
-const EmptyState = ({ icon, title, description, action }) => (
+const EmptyState = ({ title, description, action }) => (
   <div className="empty-state-card">
-    <div className="empty-state-icon">{icon}</div>
     <h3>{title}</h3>
     <p>{description}</p>
     {action || null}

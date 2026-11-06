@@ -29,11 +29,26 @@ const {
 const HOST = process.env.YJS_HOST || '127.0.0.1';
 const PORT = Number(process.env.YJS_PORT || 1234);
 const RESTORE_ORIGIN = Symbol('mongo-restore');
+const persistenceFailures = new Set();
 const persistenceQueues = new Map();
 const compactions = new Map();
 const EMPTY_TIPTAP_DOCUMENT = {
   type: 'doc',
   content: [{ type: 'paragraph' }],
+};
+
+const publishPersistenceState = (ydoc, status, stateVector) => {
+  const localState = ydoc.awareness.getLocalState() || {};
+  // y-websocket starts server awareness with a null local state. In that case
+  // setLocalStateField is a no-op, so initialize the object before publishing.
+  ydoc.awareness.setLocalState({
+    ...localState,
+    persistence: {
+      status,
+      stateVector: Buffer.from(stateVector).toString('base64'),
+      updatedAt: Date.now(),
+    },
+  });
 };
 
 const getDocumentIdFromRoom = (roomName) => {
@@ -49,6 +64,7 @@ setContentInitializor(async (ydoc) => {
 
   // Phòng vừa đóng có thể đang gộp update; đọc lúc đó sẽ thiếu dữ liệu.
   await compactions.get(documentId);
+  persistenceFailures.delete(documentId);
 
   const document = await Document.findOne({
     _id: documentId,
@@ -100,14 +116,35 @@ setContentInitializor(async (ydoc) => {
 
     const previousWrite =
       persistenceQueues.get(documentId) || Promise.resolve();
+    const stateVector = Y.encodeStateVector(ydoc);
     const nextWrite = previousWrite
-      .then(() =>
-        DocumentUpdate.create({
+      .then(async () => {
+        if (persistenceFailures.has(documentId)) {
+          const snapshot = Y.encodeStateAsUpdate(ydoc);
+          const snapshotVector = Y.encodeStateVector(ydoc);
+          await DocumentState.updateOne(
+            { documentId },
+            { snapshot: Buffer.from(snapshot) },
+            { upsert: true }
+          );
+          await DocumentUpdate.deleteMany({ documentId });
+          await Document.updateOne(
+            { _id: documentId },
+            { content: yDocToProsemirrorJSON(ydoc, 'prosemirror') }
+          );
+          persistenceFailures.delete(documentId);
+          publishPersistenceState(ydoc, 'saved', snapshotVector);
+          return;
+        }
+        await DocumentUpdate.create({
           documentId,
           updateData: Buffer.from(update),
-        })
-      )
+        });
+        publishPersistenceState(ydoc, 'saved', stateVector);
+      })
       .catch((error) => {
+        persistenceFailures.add(documentId);
+        publishPersistenceState(ydoc, 'error', stateVector);
         console.error(
           `Failed to persist Yjs update for document ${documentId}:`,
           error
@@ -116,6 +153,8 @@ setContentInitializor(async (ydoc) => {
 
     persistenceQueues.set(documentId, nextWrite);
   });
+
+  publishPersistenceState(ydoc, 'saved', Y.encodeStateVector(ydoc));
 });
 
 // Gộp snapshot cũ và các update đã lưu thành một snapshot mới, rồi xoá các update đó.
