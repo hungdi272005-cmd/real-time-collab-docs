@@ -60,6 +60,8 @@ flowchart LR
 
 - **Express API** (`backend/src/server.js`): auth, workspace, thành viên, tài liệu, hoạt động. Cấu trúc gồm `routes`, `controllers`, `services`, `middleware` và `models`.
 - **Yjs server** (`backend/src/yjsServer.js`): một tiến trình riêng. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Sau đó server nạp tài liệu từ `documentstates` cộng các `documentupdates` còn lại, và ghi thêm mỗi update mới vào `documentupdates`. Khi người cuối cùng rời tài liệu, server gộp tất cả thành một snapshot mới trong `documentstates`, xoá các update đã gộp và cập nhật `documents.content`.
+  - **Thu hồi quyền**: Yjs server ghi nhớ các kết nối đang mở. API báo qua `POST /internal/access-changed` khi role đổi, thành viên bị xóa hoặc tài liệu bị xóa; ngoài ra server tự kiểm tra lại mỗi 30 giây. Kết nối mất quyền bị chặn và đóng ngay; kết nối đổi role bị đóng để client kết nối lại với vé và quyền mới.
+  - **Khi MongoDB lỗi** (`backend/src/utils/yjsPersistence.js`): mỗi update được ghi lại tối đa 3 lần. Nếu vẫn lỗi, server gửi trạng thái `error` cho client (message Yjs riêng, loại 100), rồi cứ 5 giây thử ghi toàn bộ state cho tới khi được, sau đó gửi `saved`. Nếu phòng đóng khi chưa lưu được, state được giữ trong RAM, áp lại khi phòng mở lại và tiếp tục thử lưu. Khi nhận SIGINT/SIGTERM, server đóng các phòng và chờ gộp/lưu xong mới thoát.
 - **Socket.IO**: dành cho chat, presence và thông báo; tách khỏi phần đồng bộ tài liệu.
 
 ### Luồng mở và chỉnh sửa tài liệu

@@ -3,6 +3,7 @@ import Activity from '../models/Activity.js';
 import User from '../models/User.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
 import { createAppError } from '../utils/controllerError.js';
+import { notifyAccessChanged } from '../utils/yjsAccessNotifier.js';
 
 const ensureValidMemberIds = (workspaceId, userId) => {
   if (
@@ -125,6 +126,8 @@ export const updateMemberRole = async (
 
   membership.role = role;
   await membership.save();
+  // Kết nối Yjs đang mở phải theo role mới ngay, không chờ người dùng kết nối lại.
+  await notifyAccessChanged({ workspaceId, userId: membership.userId });
 
   await Activity.create({
     workspaceId,
@@ -159,6 +162,7 @@ export const removeMember = async (workspaceId, userId, removerId) => {
   membership.isActive = false;
   membership.removedAt = new Date();
   await membership.save();
+  await notifyAccessChanged({ workspaceId, userId: membership.userId });
 
   await Activity.create({
     workspaceId,

@@ -110,8 +110,22 @@
 .sync-editor-status.is-connected i {
   background: #4ade80;
 }
-.sync-editor-status.is-disconnected i {
+.sync-editor-status.is-disconnected i,
+.sync-editor-status.is-save-error i {
   background: #f87171;
+}
+.sync-editor-alert {
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #7f1d1d;
+  border-radius: 10px;
+  background: #2a1215;
+  color: #fecaca;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sync-editor-alert strong {
+  color: #fee2e2;
 }
 .sync-editor-readonly {
   display: flex;

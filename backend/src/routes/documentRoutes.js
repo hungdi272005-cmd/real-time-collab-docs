@@ -141,6 +141,8 @@ router.get(
  *               properties:
  *                 ticket: { type: string }
  *                 expiresIn: { type: integer, example: 60 }
+ *                 role: { type: string, enum: [owner, editor, viewer] }
+ *                 isEditable: { type: boolean }
  *       401: { description: Chưa đăng nhập }
  *       403: { description: Không có quyền truy cập Workspace }
  *       404: { description: Tài liệu không tồn tại hoặc đã bị xóa }

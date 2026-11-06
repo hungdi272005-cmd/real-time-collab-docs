@@ -1,24 +1,22 @@
 import dotenv from 'dotenv';
+import { once } from 'node:events';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { WebSocketServer } from 'ws';
-import Document from './models/Document.js';
-import DocumentState from './models/DocumentState.js';
-import DocumentUpdate from './models/DocumentUpdate.js';
-import WorkspaceMember from './models/WorkspaceMember.js';
+import { WebSocket, WebSocketServer } from 'ws';
 import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
-import { editorSchema } from './utils/editorSchema.js';
+import { encodeSaveStatus } from './utils/saveStatusMessage.js';
+import {
+  checkDocumentAccess,
+  createConnectionRegistry,
+  handleAccessChangedRequest,
+} from './utils/yjsAccessControl.js';
+import { createYjsPersistence } from './utils/yjsPersistence.js';
 
 dotenv.config();
 
 const require = createRequire(import.meta.url);
-const Y = require('yjs');
-const {
-  prosemirrorJSONToYDoc,
-  yDocToProsemirrorJSON,
-} = require('y-prosemirror');
 const {
   docs,
   getYDoc,
@@ -28,148 +26,51 @@ const {
 
 const HOST = process.env.YJS_HOST || '127.0.0.1';
 const PORT = Number(process.env.YJS_PORT || 1234);
-const RESTORE_ORIGIN = Symbol('mongo-restore');
-const persistenceQueues = new Map();
-const compactions = new Map();
-const EMPTY_TIPTAP_DOCUMENT = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
+// Lưới an toàn khi API không báo được thay đổi quyền (Yjs server tạm tắt, lỗi mạng).
+const ACCESS_RECHECK_MS = Number(process.env.YJS_ACCESS_RECHECK_MS || 30000);
+const connectionRegistry = createConnectionRegistry();
 
 const getDocumentIdFromRoom = (roomName) => {
   const match = /^document:([a-f\d]{24})$/i.exec(roomName);
   return match?.[1] || null;
 };
 
+const sendSaveStatus = (socket, status) => {
+  if (socket.readyState !== WebSocket.OPEN) return;
+  socket.send(encodeSaveStatus(status), (error) => {
+    if (error) console.error('Failed to send save status:', error);
+  });
+};
+
+const persistence = createYjsPersistence({
+  onStatusChange: (documentId, status) => {
+    const room = docs.get(`document:${documentId}`);
+    room?.conns.forEach((_, socket) => sendSaveStatus(socket, status));
+  },
+});
+
 setContentInitializor(async (ydoc) => {
   const documentId = getDocumentIdFromRoom(ydoc.name);
   if (!documentId) {
     throw new Error('Invalid Yjs room name');
   }
-
-  // Phòng vừa đóng có thể đang gộp update; đọc lúc đó sẽ thiếu dữ liệu.
-  await compactions.get(documentId);
-
-  const document = await Document.findOne({
-    _id: documentId,
-    isDeleted: { $ne: true },
-  }).select('content');
-
-  if (!document) {
-    throw new Error('Document does not exist or has been deleted');
-  }
-
-  const [state, updates] = await Promise.all([
-    DocumentState.findOne({ documentId }).select('snapshot'),
-    DocumentUpdate.find({ documentId })
-      .sort({ createdAt: 1, _id: 1 })
-      .select('updateData'),
-  ]);
-
-  if (state || updates.length > 0) {
-    if (state) {
-      Y.applyUpdate(ydoc, state.snapshot, RESTORE_ORIGIN);
-    }
-    for (const { updateData } of updates) {
-      Y.applyUpdate(ydoc, updateData, RESTORE_ORIGIN);
-    }
-  } else {
-    const initialYDoc = prosemirrorJSONToYDoc(
-      editorSchema,
-      document.content || EMPTY_TIPTAP_DOCUMENT,
-      'prosemirror'
-    );
-    try {
-      const initialUpdate = Y.encodeStateAsUpdate(initialYDoc);
-      Y.applyUpdate(ydoc, initialUpdate, RESTORE_ORIGIN);
-      await DocumentUpdate.create({
-        documentId,
-        updateData: Buffer.from(initialUpdate),
-      });
-    } finally {
-      initialYDoc.destroy();
-    }
-  }
-
-  persistenceQueues.set(documentId, Promise.resolve());
-
-  ydoc.on('update', (update, origin) => {
-    if (origin === RESTORE_ORIGIN) {
-      return;
-    }
-
-    const previousWrite =
-      persistenceQueues.get(documentId) || Promise.resolve();
-    const nextWrite = previousWrite
-      .then(() =>
-        DocumentUpdate.create({
-          documentId,
-          updateData: Buffer.from(update),
-        })
-      )
-      .catch((error) => {
-        console.error(
-          `Failed to persist Yjs update for document ${documentId}:`,
-          error
-        );
-      });
-
-    persistenceQueues.set(documentId, nextWrite);
-  });
+  await persistence.initialize(ydoc, documentId);
 });
-
-// Gộp snapshot cũ và các update đã lưu thành một snapshot mới, rồi xoá các update đó.
-const compactDocument = async (documentId, ydoc) => {
-  await persistenceQueues.get(documentId);
-  persistenceQueues.delete(documentId);
-
-  const lastUpdate = await DocumentUpdate.findOne({ documentId })
-    .sort({ _id: -1 })
-    .select('_id');
-  if (!lastUpdate) {
-    return;
-  }
-
-  await DocumentState.updateOne(
-    { documentId },
-    { snapshot: Buffer.from(Y.encodeStateAsUpdate(ydoc)) },
-    { upsert: true }
-  );
-  await DocumentUpdate.deleteMany({
-    documentId,
-    _id: { $lte: lastUpdate._id },
-  });
-  await Document.updateOne(
-    { _id: documentId },
-    { content: yDocToProsemirrorJSON(ydoc, 'prosemirror') }
-  );
-};
 
 setPersistence({
   provider: null,
   bindState: () => {},
   writeState: async (roomName, ydoc) => {
     const documentId = getDocumentIdFromRoom(roomName);
-    if (!documentId) {
-      return;
-    }
-
-    const compaction = compactDocument(documentId, ydoc)
-      .catch((error) => {
-        console.error(`Failed to compact Yjs document ${documentId}:`, error);
-      })
-      .finally(() => {
-        if (compactions.get(documentId) === compaction) {
-          compactions.delete(documentId);
-        }
-      });
-
-    compactions.set(documentId, compaction);
-    await compaction;
+    if (documentId) await persistence.compact(documentId, ydoc);
   },
 });
 
 const server = http.createServer((request, response) => {
+  if (request.method === 'POST' && request.url === '/internal/access-changed') {
+    handleAccessChangedRequest(request, response, connectionRegistry);
+    return;
+  }
   response.writeHead(200, { 'Content-Type': 'text/plain' });
   response.end('Yjs WebSocket server is running');
 });
@@ -212,24 +113,14 @@ const authorizeConnection = async (request, roomName) => {
     return false;
   }
 
-  const [document, membership] = await Promise.all([
-    Document.findOne({
-      _id: documentId,
-      workspaceId: claims.workspaceId,
-      isDeleted: { $ne: true },
-    }).select('_id'),
-    WorkspaceMember.findOne({
-      workspaceId: claims.workspaceId,
-      userId: claims.sub,
-      role: { $in: ['owner', 'editor', 'viewer'] },
-      isActive: { $ne: false },
-    }).select('role'),
-  ]);
-
+  const identity = {
+    workspaceId: claims.workspaceId,
+    userId: claims.sub,
+    documentId,
+  };
   // Use current membership, never trust a role from an older ticket.
-  return document && membership
-    ? { readOnly: membership.role === 'viewer' }
-    : null;
+  const access = await checkDocumentAccess(identity);
+  return access ? { ...access, identity } : null;
 };
 
 server.on('upgrade', (request, socket, head) => {
@@ -262,10 +153,20 @@ server.on('upgrade', (request, socket, head) => {
       }
 
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
-        setupDocumentConnection(webSocket, request, {
+        const access = setupDocumentConnection(webSocket, request, {
           docName: roomName,
           readOnly: authorized.readOnly,
         });
+        const { identity } = authorized;
+        connectionRegistry.register(webSocket, identity, access);
+        // Quyền có thể đổi trong lúc phòng đang nạp, trước khi kết nối được
+        // đăng ký để nhận thông báo: kiểm tra lại một lần.
+        connectionRegistry.revalidate(identity).catch((error) => {
+          console.error('Failed to recheck new Yjs connection:', error);
+        });
+        if (persistence.getStatus(identity.documentId) === 'error') {
+          sendSaveStatus(webSocket, 'error');
+        }
       });
     })
     .catch((error) => {
@@ -278,6 +179,9 @@ const start = async () => {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
     throw new Error('YJS_PORT must be a valid TCP port');
   }
+  if (!Number.isFinite(ACCESS_RECHECK_MS) || ACCESS_RECHECK_MS < 1000) {
+    throw new Error('YJS_ACCESS_RECHECK_MS must be at least 1000');
+  }
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI is not configured');
   }
@@ -286,10 +190,39 @@ const start = async () => {
   }
 
   await mongoose.connect(process.env.MONGODB_URI);
+  setInterval(() => {
+    connectionRegistry.revalidate().catch((error) => {
+      console.error('Failed to recheck Yjs connections:', error);
+    });
+  }, ACCESS_RECHECK_MS).unref();
   server.listen(PORT, HOST, () => {
     console.log(`Yjs WebSocket server listening at ws://${HOST}:${PORT}`);
   });
 };
+
+// Đóng phòng gọn gàng để gộp và lưu nội dung trước khi tắt process.
+let shuttingDown = false;
+const shutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received, saving open Yjs documents...`);
+  server.close();
+  // Đóng socket sẽ kích hoạt writeState (gộp + lưu) cho từng phòng.
+  const sockets = [...webSocketServer.clients];
+  const closed = sockets.map((socket) => once(socket, 'close'));
+  sockets.forEach((socket) => socket.terminate());
+  await Promise.all(closed);
+  await persistence.flush();
+  if (persistence.hasUnsaved()) {
+    console.error('Some Yjs documents could not be saved before shutdown');
+    process.exitCode = 1;
+  }
+  await mongoose.disconnect();
+  process.exit();
+};
+['SIGINT', 'SIGTERM'].forEach((signal) =>
+  process.once(signal, () => shutdown(signal))
+);
 
 start().catch((error) => {
   console.error('Failed to start Yjs WebSocket server:', error);
