@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
+import ThemeToggle from '../../components/ThemeToggle';
 import './Auth.css';
 
 const RegisterPage = () => {
@@ -61,7 +62,6 @@ const RegisterPage = () => {
       <div className="auth-brand-panel">
         <div>
           <Link to="/" className="brand-header-link">
-            <span className="logo-icon">📝</span>
             <span className="logo-text">SyncDoc</span>
           </Link>
 
@@ -96,9 +96,11 @@ const RegisterPage = () => {
 
       {/* 2. Cột Form đăng ký bên phải (Mobile + Desktop) */}
       <div className="auth-form-panel">
+        <div className="auth-theme-control">
+          <ThemeToggle />
+        </div>
         {/* Logo xuất hiện trên Mobile khi cột trái bị ẩn */}
         <Link to="/" className="mobile-brand-header">
-          <span className="logo-icon">📝</span>
           <span className="logo-text">SyncDoc</span>
         </Link>
 
@@ -159,13 +161,14 @@ const RegisterPage = () => {
                   className="toggle-password-btn"
                   onClick={() => setShowPassword(!showPassword)}
                   title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
-                  {showPassword ? '👁️' : '🔒'}
+                  {showPassword ? 'Ẩn' : 'Hiện'}
                 </button>
               </div>
               <div className="password-rules-box">
-                ℹ️ Mật khẩu tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký
-                tự đặc biệt (@$!%*?&).
+                Lưu ý: mật khẩu tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số
+                và ký tự đặc biệt (@$!%*?&).
               </div>
             </div>
 
