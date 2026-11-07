@@ -12,6 +12,7 @@ import Document from '../src/models/Document.js';
 import DocumentState from '../src/models/DocumentState.js';
 import DocumentUpdate from '../src/models/DocumentUpdate.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
+import { createRealtimeConnection } from '../../frontend/src/pages/Editor/realtimeConnection.js';
 
 const require = createRequire(import.meta.url);
 const Y = require('yjs');
@@ -37,9 +38,9 @@ const waitUntil = async (condition) => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 };
-const startServer = async () => {
+const startServer = async (requestedPort = 0) => {
   const reservation = net.createServer();
-  reservation.listen(0, '127.0.0.1');
+  reservation.listen(requestedPort, '127.0.0.1');
   await once(reservation, 'listening');
   const port = reservation.address().port;
   await new Promise((resolve) => reservation.close(resolve));
@@ -90,6 +91,7 @@ const connect = async (port) => {
     doc,
     {
       connect: false,
+      maxBackoffTime: 50,
       disableBc: true,
       WebSocketPolyfill: WebSocket,
       params: { ticket },
@@ -216,4 +218,65 @@ test('graceful shutdown drains an accepted last edit and compacts before exiting
   ).toContain('Last edit ');
   expect(await DocumentUpdate.countDocuments({ documentId })).toBe(0);
   restored.destroy();
+});
+
+test('reconnection refreshes an expired ticket and merges buffered edits after server restart', async () => {
+  const { child, port } = await startServer();
+  const client = await connect(port);
+  client.provider.disconnect();
+  let tickets = 0;
+  const manager = createRealtimeConnection({
+    provider: client.provider,
+    environment: new EventTarget(),
+    isOnline: () => true,
+    retryDelayMs: 30,
+    maxRetryDelayMs: 100,
+    attemptTimeoutMs: 3000,
+    authorize: async () => ({
+      ticket: jwt.sign(
+        { purpose: 'yjs-connect', workspaceId, documentId, role: 'owner' },
+        secret,
+        {
+          subject: userId,
+          audience: 'yjs-websocket',
+          issuer: 'collab-backend',
+          expiresIn: ++tickets === 1 ? -1 : 60,
+        }
+      ),
+    }),
+  });
+  try {
+    manager.start();
+    await waitUntil(() => manager.getSnapshot().phase === 'connected');
+    expect(tickets).toBeGreaterThanOrEqual(2);
+    const exited = once(child, 'exit');
+    child.kill('SIGKILL');
+    await exited;
+    await waitUntil(() => manager.getSnapshot().phase !== 'connected');
+    // Simulate edits already in memory when the transport fails. The UI locks
+    // new input offline, but pending updates must still survive reconnect.
+    client.doc
+      .getXmlFragment('prosemirror')
+      .get(0)
+      .get(0)
+      .insert(0, 'Buffered ');
+    await startServer(port);
+    const peer = await connect(port);
+    peer.doc.getXmlFragment('prosemirror').get(0).get(0).insert(0, 'Peer ');
+    await waitUntil(
+      () => manager.getSnapshot().phase === 'connected' && saved(client)
+    );
+    await waitUntil(
+      () =>
+        saved(peer) &&
+        peer.doc.getXmlFragment('prosemirror').toString() ===
+          client.doc.getXmlFragment('prosemirror').toString()
+    );
+    const content = client.doc.getXmlFragment('prosemirror').toString();
+    expect(content.match(/Buffered /g)).toHaveLength(1);
+    expect(content.match(/Peer /g)).toHaveLength(1);
+    expect(content.match(/Initial content/g)).toHaveLength(1);
+  } finally {
+    manager.destroy();
+  }
 });

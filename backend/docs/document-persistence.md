@@ -41,4 +41,4 @@ Kiểm tra thủ công bằng hai tài khoản cùng mở một tài liệu:
 2. Sau “Đã lưu”, chạy `docker compose restart yjs`, mở lại tài liệu và đối chiếu nội dung/định dạng.
 3. Trong môi trường phát triển, tạm dừng MongoDB, sửa nội dung, rồi bật lại MongoDB. Giữ trang và server mở; xác nhận dữ liệu tự lưu lại dù không gõ thêm. Trong lúc lỗi không được hiện “Đã lưu”.
 
-Khôi phục kết nối, làm mới ticket và thu hồi quyền trên kết nối đang mở là các hạng mục riêng.
+Khôi phục kết nối và làm mới ticket được mô tả trong [luồng kết nối lại](./realtime-reconnection.md). Thu hồi quyền tức thì trên kết nối đang mở là hạng mục riêng.

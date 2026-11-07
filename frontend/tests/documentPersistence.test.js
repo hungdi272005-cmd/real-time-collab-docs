@@ -48,6 +48,24 @@ const setup = () => {
   };
 };
 
+test('a new connection must receive a new server acknowledgement', () => {
+  const { provider, tracker, acknowledge, close } = setup();
+  try {
+    acknowledge();
+    assert.equal(tracker.getSnapshot(), 'saved');
+    provider.wsconnected = false;
+    provider.emit('status', { status: 'disconnected' });
+    provider.wsconnected = true;
+    provider.synced = true;
+    provider.emit('status', { status: 'connected' });
+    assert.equal(tracker.getSnapshot(), 'waiting');
+    acknowledge();
+    assert.equal(tracker.getSnapshot(), 'saved');
+  } finally {
+    close();
+  }
+});
+
 test('delete-only edits remain unsaved even though the state vector has not changed', () => {
   const { doc, tracker, acknowledge, close } = setup();
   try {

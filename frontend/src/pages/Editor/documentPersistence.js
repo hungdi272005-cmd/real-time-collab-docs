@@ -49,7 +49,14 @@ export const createPersistenceTracker = (provider, ydoc) => {
     }
     refresh();
   };
-  provider.on('status', refresh);
+  const onStatus = ({ status: connectionStatus }) => {
+    if (connectionStatus !== 'connected') {
+      checkpoint = null;
+      serverStatus = null;
+    }
+    refresh();
+  };
+  provider.on('status', onStatus);
   provider.on('sync', refresh);
   ydoc.on('update', refresh);
   refresh();
@@ -60,7 +67,7 @@ export const createPersistenceTracker = (provider, ydoc) => {
       return () => listeners.delete(listener);
     },
     destroy: () => {
-      provider.off('status', refresh);
+      provider.off('status', onStatus);
       provider.off('sync', refresh);
       ydoc.off('update', refresh);
       provider.messageHandlers[PERSISTENCE_MESSAGE] = previousHandler;
