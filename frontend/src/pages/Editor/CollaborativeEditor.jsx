@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -20,6 +20,7 @@ import { normalizeLink } from './editorUtils';
 import EditorFooter from './EditorFooter';
 import { Pagination } from './Pagination';
 import { EditorShortcuts } from './editorShortcuts';
+import { createPersistenceTracker } from './documentPersistence';
 
 const ConnectedEditor = ({
   documentInfo,
@@ -27,6 +28,7 @@ const ConnectedEditor = ({
   provider,
   workspaceId,
   onReconnect,
+  persistenceTracker,
 }) => {
   const navigate = useNavigate();
   const [connectionStatus, setConnectionStatus] = useState(
@@ -35,8 +37,10 @@ const ConnectedEditor = ({
   const [synced, setSynced] = useState(provider.synced);
   const [hasSynced, setHasSynced] = useState(provider.synced);
   const [presence, setPresence] = useState([]);
-  const [saveState, setSaveState] = useState('waiting');
-  const lastConfirmedVector = useRef(null);
+  const saveState = useSyncExternalStore(
+    persistenceTracker.subscribe,
+    persistenceTracker.getSnapshot
+  );
 
   useEffect(() => {
     const updatePresence = () => {
@@ -54,67 +58,6 @@ const ConnectedEditor = ({
     updatePresence();
     return () => provider.awareness.off('change', updatePresence);
   }, [provider]);
-
-  useEffect(() => {
-    const updateSaveState = () => {
-      const persistence = Array.from(provider.awareness.getStates().values())
-        .map((state) => state.persistence)
-        .find(Boolean);
-      if (persistence?.status === 'error') {
-        setSaveState('error');
-        return;
-      }
-
-      if (persistence?.status === 'saved') {
-        if (!persistence.stateVector) {
-          setSaveState('unverified');
-          return;
-        }
-        try {
-          lastConfirmedVector.current = Y.decodeStateVector(
-            Uint8Array.from(atob(persistence.stateVector), (character) =>
-              character.charCodeAt(0)
-            )
-          );
-        } catch {
-          setSaveState('unverified');
-          return;
-        }
-      }
-
-      if (!hasSynced) {
-        setSaveState(provider.wsconnected ? 'waiting' : 'offline');
-        return;
-      }
-
-      const persisted = lastConfirmedVector.current;
-      if (!persisted) {
-        setSaveState(provider.wsconnected ? 'waiting' : 'offline');
-        return;
-      }
-
-      const current = Y.decodeStateVector(Y.encodeStateVector(ydoc));
-      const hasPendingChanges = Array.from(current.entries()).some(
-        ([clientId, clock]) => clock > (persisted.get(clientId) || 0)
-      );
-      if (!hasPendingChanges) {
-        setSaveState('saved');
-        return;
-      }
-
-      setSaveState(provider.wsconnected ? 'saving' : 'offline');
-    };
-    const updateStatus = () => updateSaveState();
-    provider.awareness.on('change', updateStatus);
-    provider.on('status', updateStatus);
-    ydoc.on('update', updateStatus);
-    updateStatus();
-    return () => {
-      provider.awareness.off('change', updateStatus);
-      provider.off('status', updateStatus);
-      ydoc.off('update', updateStatus);
-    };
-  }, [provider, ydoc, hasSynced]);
 
   const editor = useEditor({
     shouldRerenderOnTransaction: false,
@@ -320,6 +263,7 @@ const CollaborativeEditor = () => {
     const controller = new AbortController();
     let ydoc;
     let provider;
+    let persistenceTracker;
     setConnection(null);
     setError('');
 
@@ -347,8 +291,11 @@ const CollaborativeEditor = () => {
             params: { ticket: ticketResponse.data.ticket },
             // Route all document changes through the server's role checks.
             disableBc: true,
+            connect: false,
           }
         );
+        persistenceTracker = createPersistenceTracker(provider, ydoc);
+        provider.connect();
         const palette = ['#2563eb', '#9333ea', '#059669', '#d97706', '#db2777'];
         const identity = user?._id || user?.email || user?.name || 'user';
         const colorIndex = Array.from(identity).reduce(
@@ -362,6 +309,7 @@ const CollaborativeEditor = () => {
         });
 
         setConnection({
+          persistenceTracker,
           documentInfo: documentResponse.data,
           ydoc,
           provider,
@@ -381,6 +329,7 @@ const CollaborativeEditor = () => {
     return () => {
       disposed = true;
       controller.abort();
+      persistenceTracker?.destroy();
       provider?.destroy();
       ydoc?.destroy();
     };
@@ -404,6 +353,7 @@ const CollaborativeEditor = () => {
         </div>
       ) : (
         <ConnectedEditor
+          persistenceTracker={connection.persistenceTracker}
           documentInfo={connection.documentInfo}
           ydoc={connection.ydoc}
           provider={connection.provider}

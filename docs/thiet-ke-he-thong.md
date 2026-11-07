@@ -59,7 +59,7 @@ flowchart LR
 ```
 
 - **Express API** (`backend/src/server.js`): auth, workspace, thành viên, tài liệu, hoạt động. Cấu trúc gồm `routes`, `controllers`, `services`, `middleware` và `models`.
-- **Yjs server** (`backend/src/yjsServer.js`): một tiến trình riêng. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Sau đó server nạp tài liệu từ `documentstates` cộng các `documentupdates` còn lại, và ghi thêm mỗi update mới vào `documentupdates`. Khi người cuối cùng rời tài liệu, server gộp tất cả thành một snapshot mới trong `documentstates`, xoá các update đã gộp và cập nhật `documents.content`.
+- **Yjs server** (`backend/src/yjsServer.js`): một tiến trình riêng. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Server nạp `documentstates` cùng `documentupdates`, gom update thành lô và xác nhận lưu qua bản tin WebSocket riêng sau khi MongoDB ghi thành công. Snapshot được tạo định kỳ và khi đóng phòng; chỉ dọn log sau khi snapshot và `documents.content` đều ghi thành công. Lỗi ghi được tự thử lại. Xem [chi tiết lưu và khôi phục](../backend/docs/document-persistence.md).
 - **Socket.IO**: dành cho chat, presence và thông báo; tách khỏi phần đồng bộ tài liệu.
 
 ### Luồng mở và chỉnh sửa tài liệu
@@ -80,8 +80,9 @@ sequenceDiagram
   B->>Y: update khi gõ
   Y-->>B: phát cho các client khác
   Y->>M: lưu update
-  Note over Y,M: người cuối rời phòng
-  Y->>M: ghi snapshot, xoá update đã gộp, cập nhật documents.content
+  Y-->>B: xác nhận checkpoint đã lưu
+  Note over Y,M: định kỳ hoặc người cuối rời phòng
+  Y->>M: ghi snapshot và documents.content, rồi xoá update đã gộp
 ```
 
 ## 4. Database
@@ -112,7 +113,7 @@ erDiagram
 - `workspacemembers` có unique index `(workspaceId, userId)` và được xoá mềm (`isActive`, `removedAt`). Thời điểm tham gia chính là `createdAt`.
 - `documents` được xoá mềm (`isDeleted`). `content` là JSON Tiptap: khởi tạo nội dung cho tài liệu mới, và được cập nhật mỗi lần gộp, dùng để xem trước hoặc xuất file.
 - `documentstates` có unique index `documentId`; mỗi tài liệu có tối đa một snapshot.
-- `documentupdates` có index `(documentId, createdAt)`. Collection này chỉ chứa các update phát sinh sau snapshot gần nhất. Nếu server dừng đột ngột trước khi gộp, các update vẫn còn nên không mất dữ liệu.
+- `documentupdates` có index `(documentId, createdAt)`. Update đã được xác nhận lưu có thể khôi phục sau khi server dừng đột ngột. Trong lúc gộp có thể còn update trùng snapshot; Yjs áp dụng lại an toàn. Thay đổi chưa được xác nhận vẫn có nguy cơ mất khi tiến trình bị kill.
 
 ## 5. API hiện có
 

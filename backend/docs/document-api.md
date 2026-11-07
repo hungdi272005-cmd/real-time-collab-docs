@@ -29,6 +29,8 @@ Response có thêm role và quyền chỉnh sửa của user hiện tại:
 
 `isEditable` là `true` với `owner`/`editor`, và `false` với `viewer`.
 
+`document.content` là bản JSON được cập nhật định kỳ khi tạo snapshot; editor phải khôi phục qua Yjs snapshot và update log để nhận nội dung mới nhất. Xem [cơ chế lưu và xác nhận “Đã lưu”](./document-persistence.md).
+
 ## Lấy vé kết nối Yjs WebSocket
 
 `POST /api/workspaces/{workspaceId}/documents/{documentId}/yjs-ticket`

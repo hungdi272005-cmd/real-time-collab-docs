@@ -5,20 +5,13 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { WebSocketServer } from 'ws';
 import Document from './models/Document.js';
-import DocumentState from './models/DocumentState.js';
-import DocumentUpdate from './models/DocumentUpdate.js';
 import WorkspaceMember from './models/WorkspaceMember.js';
 import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
-import { editorSchema } from './utils/editorSchema.js';
+import { createDocumentPersistence } from './services/documentPersistence.js';
 
 dotenv.config();
 
 const require = createRequire(import.meta.url);
-const Y = require('yjs');
-const {
-  prosemirrorJSONToYDoc,
-  yDocToProsemirrorJSON,
-} = require('y-prosemirror');
 const {
   docs,
   getYDoc,
@@ -28,184 +21,29 @@ const {
 
 const HOST = process.env.YJS_HOST || '127.0.0.1';
 const PORT = Number(process.env.YJS_PORT || 1234);
-const RESTORE_ORIGIN = Symbol('mongo-restore');
-const persistenceFailures = new Set();
-const persistenceQueues = new Map();
-const compactions = new Map();
-const EMPTY_TIPTAP_DOCUMENT = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
-
-const publishPersistenceState = (ydoc, status, stateVector) => {
-  const localState = ydoc.awareness.getLocalState() || {};
-  // y-websocket starts server awareness with a null local state. In that case
-  // setLocalStateField is a no-op, so initialize the object before publishing.
-  ydoc.awareness.setLocalState({
-    ...localState,
-    persistence: {
-      status,
-      stateVector: Buffer.from(stateVector).toString('base64'),
-      updatedAt: Date.now(),
-    },
-  });
-};
+const persistence = createDocumentPersistence();
+const initializations = new Set();
+let shuttingDown = false;
 
 const getDocumentIdFromRoom = (roomName) => {
   const match = /^document:([a-f\d]{24})$/i.exec(roomName);
   return match?.[1] || null;
 };
 
-setContentInitializor(async (ydoc) => {
+setContentInitializor((ydoc) => {
   const documentId = getDocumentIdFromRoom(ydoc.name);
-  if (!documentId) {
-    throw new Error('Invalid Yjs room name');
-  }
-
-  // Phòng vừa đóng có thể đang gộp update; đọc lúc đó sẽ thiếu dữ liệu.
-  await compactions.get(documentId);
-  persistenceFailures.delete(documentId);
-
-  const document = await Document.findOne({
-    _id: documentId,
-    isDeleted: { $ne: true },
-  }).select('content');
-
-  if (!document) {
-    throw new Error('Document does not exist or has been deleted');
-  }
-
-  const [state, updates] = await Promise.all([
-    DocumentState.findOne({ documentId }).select('snapshot'),
-    DocumentUpdate.find({ documentId })
-      .sort({ createdAt: 1, _id: 1 })
-      .select('updateData'),
-  ]);
-
-  if (state || updates.length > 0) {
-    if (state) {
-      Y.applyUpdate(ydoc, state.snapshot, RESTORE_ORIGIN);
-    }
-    for (const { updateData } of updates) {
-      Y.applyUpdate(ydoc, updateData, RESTORE_ORIGIN);
-    }
-  } else {
-    const initialYDoc = prosemirrorJSONToYDoc(
-      editorSchema,
-      document.content || EMPTY_TIPTAP_DOCUMENT,
-      'prosemirror'
-    );
-    try {
-      const initialUpdate = Y.encodeStateAsUpdate(initialYDoc);
-      Y.applyUpdate(ydoc, initialUpdate, RESTORE_ORIGIN);
-      await DocumentUpdate.create({
-        documentId,
-        updateData: Buffer.from(initialUpdate),
-      });
-    } finally {
-      initialYDoc.destroy();
-    }
-  }
-
-  persistenceQueues.set(documentId, Promise.resolve());
-
-  ydoc.on('update', (update, origin) => {
-    if (origin === RESTORE_ORIGIN) {
-      return;
-    }
-
-    const previousWrite =
-      persistenceQueues.get(documentId) || Promise.resolve();
-    const stateVector = Y.encodeStateVector(ydoc);
-    const nextWrite = previousWrite
-      .then(async () => {
-        if (persistenceFailures.has(documentId)) {
-          const snapshot = Y.encodeStateAsUpdate(ydoc);
-          const snapshotVector = Y.encodeStateVector(ydoc);
-          await DocumentState.updateOne(
-            { documentId },
-            { snapshot: Buffer.from(snapshot) },
-            { upsert: true }
-          );
-          await DocumentUpdate.deleteMany({ documentId });
-          await Document.updateOne(
-            { _id: documentId },
-            { content: yDocToProsemirrorJSON(ydoc, 'prosemirror') }
-          );
-          persistenceFailures.delete(documentId);
-          publishPersistenceState(ydoc, 'saved', snapshotVector);
-          return;
-        }
-        await DocumentUpdate.create({
-          documentId,
-          updateData: Buffer.from(update),
-        });
-        publishPersistenceState(ydoc, 'saved', stateVector);
-      })
-      .catch((error) => {
-        persistenceFailures.add(documentId);
-        publishPersistenceState(ydoc, 'error', stateVector);
-        console.error(
-          `Failed to persist Yjs update for document ${documentId}:`,
-          error
-        );
-      });
-
-    persistenceQueues.set(documentId, nextWrite);
-  });
-
-  publishPersistenceState(ydoc, 'saved', Y.encodeStateVector(ydoc));
+  if (!documentId) throw new Error('Invalid Yjs room name');
+  const initialization = persistence.bind(documentId, ydoc);
+  initializations.add(initialization);
+  return initialization.finally(() => initializations.delete(initialization));
 });
-
-// Gộp snapshot cũ và các update đã lưu thành một snapshot mới, rồi xoá các update đó.
-const compactDocument = async (documentId, ydoc) => {
-  await persistenceQueues.get(documentId);
-  persistenceQueues.delete(documentId);
-
-  const lastUpdate = await DocumentUpdate.findOne({ documentId })
-    .sort({ _id: -1 })
-    .select('_id');
-  if (!lastUpdate) {
-    return;
-  }
-
-  await DocumentState.updateOne(
-    { documentId },
-    { snapshot: Buffer.from(Y.encodeStateAsUpdate(ydoc)) },
-    { upsert: true }
-  );
-  await DocumentUpdate.deleteMany({
-    documentId,
-    _id: { $lte: lastUpdate._id },
-  });
-  await Document.updateOne(
-    { _id: documentId },
-    { content: yDocToProsemirrorJSON(ydoc, 'prosemirror') }
-  );
-};
 
 setPersistence({
   provider: null,
   bindState: () => {},
-  writeState: async (roomName, ydoc) => {
-    const documentId = getDocumentIdFromRoom(roomName);
-    if (!documentId) {
-      return;
-    }
-
-    const compaction = compactDocument(documentId, ydoc)
-      .catch((error) => {
-        console.error(`Failed to compact Yjs document ${documentId}:`, error);
-      })
-      .finally(() => {
-        if (compactions.get(documentId) === compaction) {
-          compactions.delete(documentId);
-        }
-      });
-
-    compactions.set(documentId, compaction);
-    await compaction;
-  },
+  // Keep this promise pending on storage failures. y-websocket must not destroy
+  // the last in-memory copy until the final snapshot has actually been saved.
+  writeState: (roomName) => persistence.close(getDocumentIdFromRoom(roomName)),
 });
 
 const server = http.createServer((request, response) => {
@@ -272,6 +110,10 @@ const authorizeConnection = async (request, roomName) => {
 };
 
 server.on('upgrade', (request, socket, head) => {
+  if (shuttingDown) {
+    rejectUpgrade(socket, 503, 'Service Unavailable');
+    return;
+  }
   let roomName;
   try {
     roomName = decodeURIComponent(
@@ -284,6 +126,10 @@ server.on('upgrade', (request, socket, head) => {
 
   authorizeConnection(request, roomName)
     .then(async (authorized) => {
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
       if (!authorized) {
         rejectUpgrade(socket, 403, 'Forbidden');
         return;
@@ -293,18 +139,24 @@ server.on('upgrade', (request, socket, head) => {
       try {
         await ydoc.whenInitialized;
       } catch (error) {
-        docs.delete(roomName);
+        if (docs.get(roomName) === ydoc) docs.delete(roomName);
         ydoc.destroy();
         console.error(`Failed to initialize Yjs room ${roomName}:`, error);
         rejectUpgrade(socket, 500, 'Internal Server Error');
         return;
       }
 
+      if (socket.destroyed) return;
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
         setupDocumentConnection(webSocket, request, {
           docName: roomName,
           readOnly: authorized.readOnly,
         });
+        persistence.sendStatus(getDocumentIdFromRoom(roomName), webSocket);
       });
     })
     .catch((error) => {
@@ -312,6 +164,33 @@ server.on('upgrade', (request, socket, head) => {
       rejectUpgrade(socket, 500, 'Internal Server Error');
     });
 });
+
+const shutdown = async () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  server.close();
+  webSocketServer.clients.forEach((socket) => socket.terminate());
+  const deadline = setTimeout(() => {
+    console.error(
+      'Yjs shutdown timed out: some unconfirmed edits could not be saved'
+    );
+    process.exit(1);
+  }, 25000);
+  try {
+    await Promise.allSettled([...initializations]);
+    await persistence.closeAll();
+    docs.forEach((doc) => doc.destroy());
+    docs.clear();
+    await mongoose.disconnect();
+  } catch (error) {
+    console.error('Failed to flush documents on shutdown:', error);
+    process.exitCode = 1;
+  } finally {
+    clearTimeout(deadline);
+  }
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 const start = async () => {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {

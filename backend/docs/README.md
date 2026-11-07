@@ -19,6 +19,7 @@ Authorization: Bearer <JWT_TOKEN>
 - [Workspace API](./workspace-api.md)
 - [Member API](./member-api.md)
 - [Document API](./document-api.md)
+- [Lưu và khôi phục nội dung realtime](./document-persistence.md)
 - [Activity API](./activity-api.md)
 
 ## Chạy thử Yjs WebSocket
