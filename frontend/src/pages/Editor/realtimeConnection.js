@@ -92,8 +92,26 @@ export const createRealtimeConnection = ({
       } else retry('Chưa thể kết nối máy chủ. Đang tự thử lại.');
     }
   };
-  const onClose = () => {
-    if (!suppressClose) retry();
+  const onClose = (event) => {
+    if (suppressClose || disposed) return;
+    if (
+      event?.code === 4004 ||
+      (event?.code === 4003 && event.reason !== 'role-changed')
+    ) {
+      cancelAttempt();
+      publish(
+        'blocked',
+        event.code === 4004
+          ? 'Tài liệu đã bị xóa. Kết nối cộng tác đã đóng.'
+          : 'Bạn không còn quyền truy cập tài liệu này.'
+      );
+      return;
+    }
+    retry(
+      event?.code === 4003
+        ? 'Quyền của bạn vừa thay đổi. Đang xác nhận lại quyền.'
+        : undefined
+    );
   };
   const onStatus = ({ status }) => {
     if (!disposed && status === 'connected') publish('syncing');

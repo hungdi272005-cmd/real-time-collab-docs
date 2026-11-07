@@ -13,7 +13,7 @@ Frontend giữ nguyên `Y.Doc`, provider, nội dung và lịch sử undo/redo k
 
 API trả `401`: dừng thử và yêu cầu đăng nhập lại. `403`: dừng vì không còn quyền. `404`: tài liệu không còn tồn tại. `400`: yêu cầu không hợp lệ. Khi rời trang, hủy request, timer và event listener; response cũ không được mở lại socket.
 
-Không có refresh token tự động. Chức năng này không cung cấp lưu offline bền vững qua reload/đóng trình duyệt. Các thay đổi đang chờ chỉ được giữ trong RAM của trang đang mở. Thu hồi quyền tức thì trên một WebSocket còn sống là hạng mục riêng; ở đây quyền được kiểm tra lại khi kết nối lại.
+Không có refresh token tự động. Chức năng này không cung cấp lưu offline bền vững qua reload/đóng trình duyệt. Các thay đổi đang chờ chỉ được giữ trong RAM của trang đang mở. Server cũng [kiểm tra quyền trên socket còn sống](./realtime-permissions.md): role đổi thì nối lại; membership bị thu hồi hoặc tài liệu bị xóa thì dừng retry ngay khi nhận close code tương ứng.
 
 ## Kiểm thử thủ công
 

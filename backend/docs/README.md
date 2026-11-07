@@ -21,6 +21,7 @@ Authorization: Bearer <JWT_TOKEN>
 - [Document API](./document-api.md)
 - [Lưu và khôi phục nội dung realtime](./document-persistence.md)
 - [Kết nối lại realtime và testcase](./realtime-reconnection.md)
+- [Phân quyền realtime trên kết nối đang mở](./realtime-permissions.md)
 - [Activity API](./activity-api.md)
 
 ## Chạy thử Yjs WebSocket

@@ -4,8 +4,10 @@ import { createRequire } from 'node:module';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { WebSocketServer } from 'ws';
-import Document from './models/Document.js';
-import WorkspaceMember from './models/WorkspaceMember.js';
+import {
+  getRealtimeAccess,
+  drainRealtimeMessages,
+} from './services/realtimeAuthorization.js';
 import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
 import { createDocumentPersistence } from './services/documentPersistence.js';
 
@@ -89,24 +91,13 @@ const authorizeConnection = async (request, roomName) => {
     return false;
   }
 
-  const [document, membership] = await Promise.all([
-    Document.findOne({
-      _id: documentId,
-      workspaceId: claims.workspaceId,
-      isDeleted: { $ne: true },
-    }).select('_id'),
-    WorkspaceMember.findOne({
-      workspaceId: claims.workspaceId,
-      userId: claims.sub,
-      role: { $in: ['owner', 'editor', 'viewer'] },
-      isActive: { $ne: false },
-    }).select('role'),
-  ]);
-
-  // Use current membership, never trust a role from an older ticket.
-  return document && membership
-    ? { readOnly: membership.role === 'viewer' }
-    : null;
+  const identity = {
+    documentId,
+    workspaceId: claims.workspaceId,
+    userId: claims.sub,
+  };
+  const access = await getRealtimeAccess(identity);
+  return access.role ? { identity, role: access.role } : null;
 };
 
 server.on('upgrade', (request, socket, head) => {
@@ -151,10 +142,22 @@ server.on('upgrade', (request, socket, head) => {
         rejectUpgrade(socket, 503, 'Service Unavailable');
         return;
       }
+      // Initialization may involve slow storage I/O; recheck before sending data.
+      const currentAccess = await getRealtimeAccess(authorized.identity);
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
+      if (!currentAccess.role || socket.destroyed) {
+        if (!socket.destroyed) rejectUpgrade(socket, 403, 'Forbidden');
+        return;
+      }
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
         setupDocumentConnection(webSocket, request, {
           docName: roomName,
-          readOnly: authorized.readOnly,
+          readOnly: currentAccess.role === 'viewer',
+          role: currentAccess.role,
+          authorize: () => getRealtimeAccess(authorized.identity),
         });
         persistence.sendStatus(getDocumentIdFromRoom(roomName), webSocket);
       });
@@ -169,7 +172,6 @@ const shutdown = async () => {
   if (shuttingDown) return;
   shuttingDown = true;
   server.close();
-  webSocketServer.clients.forEach((socket) => socket.terminate());
   const deadline = setTimeout(() => {
     console.error(
       'Yjs shutdown timed out: some unconfirmed edits could not be saved'
@@ -178,6 +180,8 @@ const shutdown = async () => {
   }, 25000);
   try {
     await Promise.allSettled([...initializations]);
+    await Promise.all([...webSocketServer.clients].map(drainRealtimeMessages));
+    webSocketServer.clients.forEach((socket) => socket.terminate());
     await persistence.closeAll();
     docs.forEach((doc) => doc.destroy());
     docs.clear();

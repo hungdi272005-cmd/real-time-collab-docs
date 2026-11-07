@@ -73,13 +73,13 @@ const startServer = async (requestedPort = 0) => {
   });
   return { child, port };
 };
-const connect = async (port) => {
+const connect = async (port, subject = userId) => {
   const doc = new Y.Doc();
   const ticket = jwt.sign(
     { purpose: 'yjs-connect', workspaceId, documentId, role: 'owner' },
     secret,
     {
-      subject: userId,
+      subject,
       audience: 'yjs-websocket',
       issuer: 'collab-backend',
       expiresIn: '60s',
@@ -279,4 +279,73 @@ test('reconnection refreshes an expired ticket and merges buffered edits after s
   } finally {
     manager.destroy();
   }
+});
+
+test('an open editor cannot write after downgrade; promotion reconnects with current permissions', async () => {
+  await WorkspaceMember.updateOne({ workspaceId, userId }, { role: 'editor' });
+  const observerId = String(new mongoose.Types.ObjectId());
+  await WorkspaceMember.create({
+    workspaceId,
+    userId: observerId,
+    role: 'viewer',
+  });
+  const { port } = await startServer();
+  const writer = await connect(port);
+  const observer = await connect(port, observerId);
+  writer.provider.shouldConnect = false;
+  const closed = once(writer.provider.ws, 'close');
+  await WorkspaceMember.updateOne({ workspaceId, userId }, { role: 'viewer' });
+  writer.doc.getXmlFragment('prosemirror').get(0).get(0).insert(0, 'DENIED ');
+  const [code, reason] = await closed;
+  expect(code).toBe(4003);
+  expect(String(reason)).toBe('role-changed');
+  // A fresh client reads what the server actually accepted, not the local draft.
+  const viewer = await connect(port);
+  expect(viewer.doc.getXmlFragment('prosemirror').toString()).not.toContain(
+    'DENIED'
+  );
+  expect(observer.doc.getXmlFragment('prosemirror').toString()).not.toContain(
+    'DENIED'
+  );
+  viewer.provider.shouldConnect = false;
+  const promoted = once(viewer.provider.ws, 'close');
+  await WorkspaceMember.updateOne({ workspaceId, userId }, { role: 'editor' });
+  expect((await promoted)[0]).toBe(4003);
+  const editor = await connect(port);
+  editor.doc.getXmlFragment('prosemirror').get(0).get(0).insert(0, 'Allowed ');
+  await waitUntil(
+    () =>
+      saved(editor) &&
+      observer.doc.getXmlFragment('prosemirror').toString().includes('Allowed ')
+  );
+});
+
+test('removing an idle member closes all of their existing sockets', async () => {
+  const { port } = await startServer();
+  const first = await connect(port);
+  const second = await connect(port);
+  const closed = [first, second].map(({ provider }) => {
+    provider.shouldConnect = false;
+    return once(provider.ws, 'close');
+  });
+  await WorkspaceMember.updateOne({ workspaceId, userId }, { isActive: false });
+  for (const [code, reason] of await Promise.all(closed)) {
+    expect(code).toBe(4003);
+    expect(String(reason)).toBe('access-revoked');
+  }
+});
+
+test('deleting a document closes existing sockets and rejects further updates', async () => {
+  const { port } = await startServer();
+  const client = await connect(port);
+  client.provider.shouldConnect = false;
+  const closed = once(client.provider.ws, 'close');
+  await Document.updateOne({ _id: documentId }, { isDeleted: true });
+  client.doc.getXmlFragment('prosemirror').get(0).get(0).insert(0, 'DENIED ');
+  const [code, reason] = await closed;
+  expect(code).toBe(4004);
+  expect(String(reason)).toBe('document-deleted');
+  expect(
+    JSON.stringify((await Document.findById(documentId)).content)
+  ).not.toContain('DENIED');
 });

@@ -168,3 +168,45 @@ test('an authorization response from an older attempt cannot overwrite a manual 
     manager.destroy();
   }
 });
+
+test('server revocation or deletion stops retries immediately', async () => {
+  for (const event of [
+    { code: 4003, reason: 'access-revoked' },
+    { code: 4004, reason: 'document-deleted' },
+  ]) {
+    let calls = 0;
+    const { provider, manager } = setup(async () => ({
+      ticket: `t-${++calls}`,
+    }));
+    try {
+      manager.start();
+      await waitUntil(() => provider.tickets.length === 1);
+      provider.emit('connection-close', event);
+      assert.equal(manager.getSnapshot().phase, 'blocked');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.equal(calls, 1);
+      assert.equal(provider.wsconnected, false);
+    } finally {
+      manager.destroy();
+    }
+  }
+});
+
+test('server role change reauthorizes the existing provider with new permissions', async () => {
+  let calls = 0;
+  const { provider, manager, access } = setup(async () => ({
+    ticket: `t-${++calls}`,
+    documentInfo: { isEditable: calls === 1 },
+  }));
+  try {
+    manager.start();
+    await waitUntil(() => provider.tickets.length === 1);
+    provider.emit('connection-close', { code: 4003, reason: 'role-changed' });
+    assert.equal(manager.getSnapshot().phase, 'retrying');
+    await waitUntil(() => access.length === 2);
+    assert.equal(access.at(-1).isEditable, false);
+    assert.deepEqual(provider.tickets, ['t-1', 't-2']);
+  } finally {
+    manager.destroy();
+  }
+});
