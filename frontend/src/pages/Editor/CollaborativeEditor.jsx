@@ -22,6 +22,8 @@ import { Pagination } from './Pagination';
 import { EditorShortcuts } from './editorShortcuts';
 import { createPersistenceTracker } from './documentPersistence';
 import { createRealtimeConnection } from './realtimeConnection';
+import CommentPanel from './CommentPanel';
+import { CommentHighlights } from './commentAnchors';
 
 const ConnectedEditor = ({
   documentInfo,
@@ -70,6 +72,7 @@ const ConnectedEditor = ({
       TextAlign,
       Pagination,
       EditorShortcuts,
+      CommentHighlights,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),
       CollaborationPresence.configure({ awareness: provider.awareness }),
     ],
@@ -151,6 +154,18 @@ const ConnectedEditor = ({
           <h1>{documentInfo.document.title}</h1>
         </div>
         <div className="sync-editor-heading-tools">
+          <button
+            className="wm-button"
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() =>
+              document
+                .querySelector('.comment-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          >
+            Bình luận
+          </button>
           <div className="sync-editor-status-group">
             <div
               className={`sync-editor-status is-${connectionStatus}`}
@@ -228,26 +243,42 @@ const ConnectedEditor = ({
           chỉ chủ nhóm và biên tập viên được chỉnh sửa.
         </div>
       )}
-      <div className="sync-editor-frame">
-        {documentInfo.isEditable && editor && (
-          <EditorToolbar editor={editor} disabled={!canEdit} />
-        )}
-        <div className="sync-editor-paper-area">
-          {!hasSynced && (
-            <div className="sync-editor-loading" role="status">
-              Đang tải nội dung tài liệu...
+      <div className="sync-editor-workspace">
+        <div className="sync-editor-document-column">
+          <div className="sync-editor-frame">
+            {documentInfo.isEditable && editor && (
+              <EditorToolbar editor={editor} disabled={!canEdit} />
+            )}
+            <div className="sync-editor-paper-area">
+              {!hasSynced && (
+                <div className="sync-editor-loading" role="status">
+                  Đang tải nội dung tài liệu...
+                </div>
+              )}
+              {editor ? (
+                <EditorContent editor={editor} />
+              ) : (
+                <p>Đang khởi tạo trình soạn thảo...</p>
+              )}
             </div>
-          )}
-          {editor ? (
-            <EditorContent editor={editor} />
-          ) : (
-            <p>Đang khởi tạo trình soạn thảo...</p>
+          </div>
+          {editor && (
+            <EditorFooter
+              editor={editor}
+              isEditable={documentInfo.isEditable}
+            />
           )}
         </div>
+        {editor && (
+          <CommentPanel
+            editor={editor}
+            workspaceId={workspaceId}
+            documentId={documentInfo.document._id}
+            role={documentInfo.role}
+            connected={realtimeState.phase === 'connected'}
+          />
+        )}
       </div>
-      {editor && (
-        <EditorFooter editor={editor} isEditable={documentInfo.isEditable} />
-      )}
     </>
   );
 };
