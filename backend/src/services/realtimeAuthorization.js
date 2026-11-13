@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Document from '../models/Document.js';
+import Workspace from '../models/Workspace.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
 const drains = new WeakMap();
 export const drainRealtimeMessages = (socket) =>
@@ -12,7 +13,7 @@ export const getRealtimeAccess = async ({
 }) => {
   if (![documentId, workspaceId, userId].every(mongoose.isValidObjectId))
     return { reason: 'access-revoked' };
-  const [document, membership] = await Promise.all([
+  const [document, membership, workspace] = await Promise.all([
     Document.findOne({ _id: documentId, workspaceId, isDeleted: { $ne: true } })
       .select('_id')
       .setOptions({ maxTimeMS: 2000, bufferCommands: false })
@@ -26,7 +27,12 @@ export const getRealtimeAccess = async ({
       .select('role')
       .setOptions({ maxTimeMS: 2000, bufferCommands: false })
       .lean(),
+    Workspace.findOne({ _id: workspaceId, isDeleted: { $ne: true } })
+      .select('_id')
+      .setOptions({ maxTimeMS: 2000, bufferCommands: false })
+      .lean(),
   ]);
+  if (!workspace) return { reason: 'workspace-deleted' };
   if (!document) return { reason: 'document-deleted' };
   return membership ? { role: membership.role } : { reason: 'access-revoked' };
 };
