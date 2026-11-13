@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
 import { documentApi } from '../../api/documentApi';
 import WorkspaceMembers from '../../components/workspace/WorkspaceMembers';
+import WorkspaceActions from '../../components/workspace/WorkspaceActions';
 import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
 import DocumentList from '../../components/workspace/DocumentList';
 import ThemeToggle from '../../components/ThemeToggle';
@@ -185,11 +186,13 @@ const WorkspacePage = () => {
             <span>/</span>
             <strong>{workspace?.name || 'Workspace'}</strong>
           </div>
-          <div className="workspace-top-user">
-            <div className="user-avatar-circle">{userInitial}</div>
-            <span>{user?.name}</span>
+          <div className="workspace-top-actions">
+            <ThemeToggle />
+            <div className="workspace-top-user">
+              <div className="user-avatar-circle">{userInitial}</div>
+              <span>{user?.name}</span>
+            </div>
           </div>
-          <ThemeToggle />
         </header>
 
         <main className="dashboard-content-area workspace-content">
@@ -216,6 +219,13 @@ const WorkspacePage = () => {
                   <h1>{workspace.name}</h1>
                   <p>Nơi quản lý tài liệu và theo dõi hoạt động của nhóm.</p>
                 </div>
+                <WorkspaceActions
+                  workspace={workspace}
+                  onUpdated={setWorkspace}
+                  onDeleted={() =>
+                    navigate('/dashboard', { state: { page: 'workspaces' } })
+                  }
+                />
               </div>
 
               <div className="workspace-tabs">

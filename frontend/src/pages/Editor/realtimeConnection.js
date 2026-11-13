@@ -103,7 +103,9 @@ export const createRealtimeConnection = ({
         'blocked',
         event.code === 4004
           ? 'Tài liệu đã bị xóa. Kết nối cộng tác đã đóng.'
-          : 'Bạn không còn quyền truy cập tài liệu này.'
+          : event.reason === 'workspace-deleted'
+            ? 'Workspace đã bị xóa. Kết nối cộng tác đã đóng.'
+            : 'Bạn không còn quyền truy cập tài liệu này.'
       );
       return;
     }
