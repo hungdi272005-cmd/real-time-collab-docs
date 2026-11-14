@@ -16,6 +16,21 @@ Các lượt đều nhận đủ marker, không nhân đôi nội dung và khôi
 
 Mức 50 kết nối trong 30 giây đạt các ngưỡng đã đặt; mức 100 kết nối trong 30 giây chưa đạt. Cần profile riêng client giả lập, server, database và chạy từ máy sinh tải khác trước khi tối ưu hoặc cam kết sức chứa. Chênh lệch giữa hai lượt 50 kết nối cũng cho thấy cần lặp lại phép đo thay vì coi một số đo là hằng số.
 
+## Sau khi gộp truy vấn kiểm tra quyền
+
+Đo ngày 14/11/2026 trên một máy khác: Windows x64, Node 24.21.0, Intel Core i7-9850H (12 CPU logic), RAM 31,7 GiB; MongoDB 6.0.14 chạy bằng `mongodb-memory-server`. Cùng điều kiện tải như trên. Vì khác máy và khác phiên bản MongoDB, chỉ so sánh các dòng trong bảng này với nhau, không so với bảng phía trên.
+
+| Mã nguồn       | Kết nối | Thời gian sinh tải | Thao tác | Đồng bộ p95 (ms) | Lưu p95 (ms) | CPU Yjs p50 (%) | Kết quả     |
+| -------------- | ------- | ------------------ | -------- | ---------------- | ------------ | --------------- | ----------- |
+| Trước          | 50      | 10 giây            | 700      | 207,24           | 240,75       | 36,83           | PASS        |
+| Sau            | 50      | 10 giây            | 700      | 161,78           | 168,61       | 24,87           | PASS        |
+| Trước (lượt 1) | 100     | 10 giây            | 840      | 3.339,13         | 3.153,62     | 78,03           | FAIL độ trễ |
+| Trước (lượt 2) | 100     | 10 giây            | 980      | 2.977,49         | 2.911,27     | 109,33          | FAIL độ trễ |
+| Sau            | 100     | 10 giây            | 910      | 1.337,22         | 1.045,16     | 68,71           | PASS        |
+| Sau            | 100     | 30 giây            | 2.660    | 1.095,11         | 979,47       | 61,88           | PASS        |
+
+"Trước" là mã đọc hai truy vấn cho mỗi bản tin; "Sau" là mã gộp các lần đọc đồng thời thành lô (xem [phân quyền realtime](./realtime-permissions.md)). Mức 100 kết nối trong 30 giây chưa được đo với mã cũ trên máy này. Mỗi cấu hình chỉ chạy một hoặc hai lượt, client giả lập chạy chung máy, nên các số này cho thấy xu hướng chứ không phải sức chứa cam kết. Một phép thử bỏ hẳn việc kiểm tra quyền theo bản tin cho đồng bộ p95 khoảng 960 ms ở 100 kết nối, tức là phần chi phí còn lại nằm ở việc phát bản tin Yjs và lưu, không còn ở kiểm tra quyền.
+
 Báo cáo gốc (artifact local, không commit):
 
 - `1794034791165-10-clients.json`
