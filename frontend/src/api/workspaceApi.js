@@ -1,6 +1,9 @@
 import axiosClient from './axiosClient';
 
 export const workspaceApi = {
+  renameWorkspace: (id, name) =>
+    axiosClient.patch(`/workspaces/${id}`, { name }),
+  deleteWorkspace: (id) => axiosClient.delete(`/workspaces/${id}`),
   getMembers: (workspaceId, config) =>
     axiosClient.get(`/workspaces/${workspaceId}/members`, config),
   inviteMember: (workspaceId, email) =>

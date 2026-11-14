@@ -12,6 +12,7 @@ import Document from '../src/models/Document.js';
 import DocumentState from '../src/models/DocumentState.js';
 import DocumentUpdate from '../src/models/DocumentUpdate.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
+import Workspace from '../src/models/Workspace.js';
 import { createRealtimeConnection } from '../../frontend/src/pages/Editor/realtimeConnection.js';
 
 const require = createRequire(import.meta.url);
@@ -126,6 +127,11 @@ beforeEach(async () => {
   clients = [];
   workspaceId = String(new mongoose.Types.ObjectId());
   userId = String(new mongoose.Types.ObjectId());
+  await Workspace.create({
+    _id: workspaceId,
+    name: 'Realtime test workspace',
+    ownerId: userId,
+  });
   await WorkspaceMember.create({ workspaceId, userId, role: 'owner' });
   const document = await Document.create({
     workspaceId,
@@ -160,6 +166,7 @@ afterEach(async () => {
     DocumentState.deleteMany({ documentId }),
     DocumentUpdate.deleteMany({ documentId }),
     WorkspaceMember.deleteMany({ workspaceId }),
+    Workspace.deleteOne({ _id: workspaceId }),
   ]);
 });
 afterAll(async () => {
@@ -345,6 +352,24 @@ test('deleting a document closes existing sockets and rejects further updates', 
   const [code, reason] = await closed;
   expect(code).toBe(4004);
   expect(String(reason)).toBe('document-deleted');
+  expect(
+    JSON.stringify((await Document.findById(documentId)).content)
+  ).not.toContain('DENIED');
+});
+
+test('soft-deleting a workspace closes its existing realtime connections', async () => {
+  const { port } = await startServer();
+  const client = await connect(port);
+  client.provider.shouldConnect = false;
+  const closed = once(client.provider.ws, 'close');
+  await Workspace.updateOne(
+    { _id: workspaceId },
+    { isDeleted: true, deletedAt: new Date() }
+  );
+  client.doc.getXmlFragment('prosemirror').get(0).get(0).insert(0, 'DENIED ');
+  const [code, reason] = await closed;
+  expect(code).toBe(4003);
+  expect(String(reason)).toBe('workspace-deleted');
   expect(
     JSON.stringify((await Document.findById(documentId)).content)
   ).not.toContain('DENIED');

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Document from '../models/Document.js';
+import Workspace from '../models/Workspace.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
 const drains = new WeakMap();
 export const drainRealtimeMessages = (socket) =>
@@ -80,6 +81,17 @@ const readRole = createBatchedReader(async (keys) => {
   );
 });
 
+const readWorkspace = createBatchedReader(async (keys) => {
+  const workspaces = await Workspace.find({
+    _id: { $in: keys },
+    isDeleted: { $ne: true },
+  })
+    .select('_id')
+    .setOptions(QUERY_OPTIONS)
+    .lean();
+  return new Map(workspaces.map((workspace) => [String(workspace._id), true]));
+});
+
 export const getRealtimeAccess = async ({
   documentId,
   workspaceId,
@@ -91,10 +103,12 @@ export const getRealtimeAccess = async ({
   const ids = [documentId, workspaceId, userId].map((id) =>
     String(id).toLowerCase()
   );
-  const [exists, role] = await Promise.all([
+  const [exists, role, workspaceExists] = await Promise.all([
     readDocument(`${ids[0]}:${ids[1]}`),
     readRole(`${ids[1]}:${ids[2]}`),
+    readWorkspace(ids[1]),
   ]);
+  if (!workspaceExists) return { reason: 'workspace-deleted' };
   if (!exists) return { reason: 'document-deleted' };
   return role ? { role } : { reason: 'access-revoked' };
 };

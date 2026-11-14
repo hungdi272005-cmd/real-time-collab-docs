@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Document from '../src/models/Document.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
+import Workspace from '../src/models/Workspace.js';
 import { getRealtimeAccess } from '../src/services/realtimeAuthorization.js';
 
 jest.setTimeout(60000);
@@ -23,7 +24,11 @@ beforeAll(async () => {
 
 afterEach(async () => {
   jest.restoreAllMocks();
-  await Promise.all([Document.deleteMany({}), WorkspaceMember.deleteMany({})]);
+  await Promise.all([
+    Document.deleteMany({}),
+    WorkspaceMember.deleteMany({}),
+    Workspace.deleteMany({}),
+  ]);
 });
 
 afterAll(async () => {
@@ -31,8 +36,19 @@ afterAll(async () => {
   if (mongoServer) await mongoServer.stop();
 });
 
-const createDocument = (workspaceId, fields = {}) =>
-  Document.create({ workspaceId, title: 'Doc', createdBy: id(), ...fields });
+const createDocument = async (workspaceId, fields = {}) => {
+  await Workspace.updateOne(
+    { _id: workspaceId },
+    { $setOnInsert: { name: 'Workspace', ownerId: id() } },
+    { upsert: true }
+  );
+  return Document.create({
+    workspaceId,
+    title: 'Doc',
+    createdBy: id(),
+    ...fields,
+  });
+};
 
 test('resolves many concurrent checks correctly from shared queries', async () => {
   const [workspaceA, workspaceB] = [id(), id()];
@@ -57,6 +73,7 @@ test('resolves many concurrent checks correctly from shared queries', async () =
   ]);
   const findDocuments = jest.spyOn(Document, 'find');
   const findMembers = jest.spyOn(WorkspaceMember, 'find');
+  const findWorkspaces = jest.spyOn(Workspace, 'find');
   const access = (documentId, workspaceId, userId) =>
     getRealtimeAccess({ documentId: String(documentId), workspaceId, userId });
 
@@ -88,6 +105,7 @@ test('resolves many concurrent checks correctly from shared queries', async () =
   ]);
   expect(findDocuments).toHaveBeenCalledTimes(1);
   expect(findMembers).toHaveBeenCalledTimes(2);
+  expect(findWorkspaces).toHaveBeenCalledTimes(1);
 });
 
 test('sees a permission change made after the previous check', async () => {
@@ -108,4 +126,27 @@ test('sees a permission change made after the previous check', async () => {
   expect(await access()).toEqual({ reason: 'access-revoked' });
   await Document.updateOne({ _id: document._id }, { isDeleted: true });
   expect(await access()).toEqual({ reason: 'document-deleted' });
+});
+
+test('denies access after workspace deletion despite existing document and membership', async () => {
+  const [workspaceId, userId] = [id(), id()];
+  await WorkspaceMember.create({ workspaceId, userId, role: 'editor' });
+  const document = await createDocument(workspaceId);
+  const access = () =>
+    getRealtimeAccess({
+      documentId: String(document._id).toUpperCase(),
+      workspaceId: workspaceId.toUpperCase(),
+      userId: userId.toUpperCase(),
+    });
+
+  expect(await access()).toEqual({ role: 'editor' });
+  await Workspace.updateOne(
+    { _id: workspaceId },
+    { isDeleted: true, deletedAt: new Date() }
+  );
+  expect(await access()).toEqual({ reason: 'workspace-deleted' });
+  expect(await Document.exists({ _id: document._id })).toBeTruthy();
+  expect(await WorkspaceMember.exists({ workspaceId, userId })).toBeTruthy();
+  await Workspace.deleteOne({ _id: workspaceId });
+  expect(await access()).toEqual({ reason: 'workspace-deleted' });
 });

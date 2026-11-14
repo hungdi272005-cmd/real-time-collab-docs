@@ -1,6 +1,8 @@
 import express from 'express';
 import {
   createWorkspace,
+  updateWorkspace,
+  deleteWorkspace,
   getUserWorkspaces,
   getWorkspaceActivities,
   inviteWorkspaceMember,
@@ -71,6 +73,54 @@ router.post('/', authenticate, createWorkspace);
  *         description: Bị chặn (Chưa gửi Token hoặc Token sai)
  */
 router.get('/', authenticate, getUserWorkspaces);
+
+/**
+ * @swagger
+ * /api/workspaces/{workspaceId}:
+ *   parameters:
+ *     - in: path
+ *       name: workspaceId
+ *       required: true
+ *       schema: { type: string }
+ *   patch:
+ *     summary: Owner đổi tên Workspace
+ *     tags: [Workspaces]
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, minLength: 1, maxLength: 120 }
+ *     responses:
+ *       200: { description: Đổi tên thành công }
+ *       400: { description: Tên không hợp lệ }
+ *       403: { description: Không đủ quyền }
+ *   delete:
+ *     summary: Owner xóa mềm Workspace và chặn truy cập tài nguyên bên trong
+ *     tags: [Workspaces]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Xóa mềm thành công }
+ *       403: { description: Không đủ quyền }
+ */
+router.patch(
+  '/:workspaceId',
+  authenticate,
+  checkWorkspaceMember,
+  requireRole(['owner']),
+  updateWorkspace
+);
+router.delete(
+  '/:workspaceId',
+  authenticate,
+  checkWorkspaceMember,
+  requireRole(['owner']),
+  deleteWorkspace
+);
 
 /**
  * @swagger

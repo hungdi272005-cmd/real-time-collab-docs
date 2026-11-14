@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import authRoutes from './routes/authRoutes.js';
 import documentRoutes from './routes/documentRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
+import commentRoutes from './routes/commentRoutes.js';
 import { setupSwagger } from './config/swagger.js';
 import { handleAppError } from './utils/controllerError.js';
 
@@ -33,6 +34,10 @@ setupSwagger(app);
 // Đăng ký API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/workspaces', workspaceRoutes);
+app.use(
+  '/api/workspaces/:workspaceId/documents/:documentId/comments',
+  commentRoutes
+);
 app.use('/api/workspaces/:workspaceId/documents', documentRoutes);
 
 // Route mặc định kiểm tra server
