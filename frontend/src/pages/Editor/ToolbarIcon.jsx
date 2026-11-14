@@ -26,6 +26,7 @@ const icons = {
   'Liên kết': (
     <path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1m3.1 6a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" />
   ),
+  'Chèn bảng': <path d="M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14" />,
   'Căn trái': <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />,
   'Căn giữa': <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />,
   'Căn phải': <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />,

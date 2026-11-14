@@ -361,6 +361,64 @@
   border-radius: 6px;
   white-space: pre-wrap;
 }
+.sync-editor-paper-area .tiptap .tableWrapper {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+.sync-editor-paper-area .tiptap table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow: hidden;
+}
+.sync-editor-paper-area .tiptap th,
+.sync-editor-paper-area .tiptap td {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 1em;
+  padding: 6px 8px;
+  border: 1px solid var(--subtle, #94a3b8);
+  vertical-align: top;
+}
+.sync-editor-paper-area .tiptap th {
+  background: var(--surface-secondary, #f1f5f9);
+  color: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.sync-editor-paper-area .tiptap th > :last-child,
+.sync-editor-paper-area .tiptap td > :last-child {
+  margin-bottom: 0;
+}
+.sync-editor-paper-area .tiptap .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #3b82f633;
+  pointer-events: none;
+  content: '';
+}
+.sync-editor-paper-area .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: var(--accent, #3b82f6);
+  pointer-events: none;
+}
+.sync-editor-paper-area .tiptap.resize-cursor {
+  cursor: col-resize;
+}
+.wm-form label.sync-editor-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wm-form label.sync-editor-checkbox input {
+  width: auto;
+}
 .sync-editor-footer {
   display: flex;
   justify-content: flex-end;

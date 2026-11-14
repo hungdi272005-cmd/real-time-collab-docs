@@ -15,6 +15,7 @@ import {
   Link,
   TextAlign,
   CollaborationPresence,
+  tableExtensions,
 } from './editorExtensions';
 import {
   collectParticipants,
@@ -63,6 +64,7 @@ const ConnectedEditor = ({
       Underline,
       Link,
       TextAlign,
+      ...tableExtensions,
       Pagination,
       EditorShortcuts,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),

@@ -65,19 +65,83 @@ test('snapshot roundtrip preserves toolbar marks, text alignment and lists', () 
       },
     ],
   };
-  const expected = editorSchema.nodeFromJSON(content).toJSON();
+  expectSnapshotRoundtrip(content);
+});
+
+const cell = (type, text, attrs = {}) => ({
+  type,
+  attrs: { colspan: 1, rowspan: 1, colwidth: null, ...attrs },
+  content: [
+    {
+      type: 'paragraph',
+      attrs: { textAlign: null },
+      content: text ? [{ type: 'text', text }] : undefined,
+    },
+  ],
+});
+
+test('snapshot roundtrip preserves table structure, merged cells and column widths', () => {
+  const content = {
+    type: 'doc',
+    content: [
+      {
+        type: 'table',
+        content: [
+          {
+            type: 'tableRow',
+            content: [
+              cell('tableHeader', 'Hạng mục', { colwidth: [180] }),
+              cell('tableHeader', 'Ghi chú', {
+                colspan: 2,
+                colwidth: [90, 240],
+              }),
+            ],
+          },
+          {
+            type: 'tableRow',
+            content: [
+              cell('tableCell', 'Gộp dọc', { rowspan: 2, colwidth: [180] }),
+              cell('tableCell', 'A', { colwidth: [90] }),
+              cell('tableCell', '', { colwidth: [240] }),
+            ],
+          },
+          {
+            type: 'tableRow',
+            content: [
+              cell('tableCell', 'B', { colwidth: [90] }),
+              cell('tableCell', 'C', { colwidth: [240] }),
+            ],
+          },
+        ],
+      },
+      { type: 'paragraph', attrs: { textAlign: null } },
+    ],
+  };
+  const restored = expectSnapshotRoundtrip(content);
+  const table = restored.content[0];
+  expect(table.content.map((row) => row.content.length)).toEqual([2, 3, 2]);
+  expect(table.content[0].content[1].attrs).toMatchObject({
+    colspan: 2,
+    colwidth: [90, 240],
+  });
+  expect(table.content[1].content[0].attrs.rowspan).toBe(2);
+});
+
+function expectSnapshotRoundtrip(content) {
+  const expected = editorSchema.nodeFromJSON(content);
+  expected.check();
   const source = prosemirrorJSONToYDoc(editorSchema, content, 'prosemirror');
   const restored = new Y.Doc();
   try {
     Y.applyUpdate(restored, Y.encodeStateAsUpdate(source));
     // Yjs JSON omits attributes whose value is null; the schema restores defaults.
-    expect(
-      editorSchema
-        .nodeFromJSON(yDocToProsemirrorJSON(restored, 'prosemirror'))
-        .toJSON()
-    ).toEqual(expected);
+    const result = editorSchema
+      .nodeFromJSON(yDocToProsemirrorJSON(restored, 'prosemirror'))
+      .toJSON();
+    expect(result).toEqual(expected.toJSON());
+    return result;
   } finally {
     source.destroy();
     restored.destroy();
   }
-});
+}
