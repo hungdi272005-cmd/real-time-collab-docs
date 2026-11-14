@@ -312,6 +312,57 @@ describe('Chat socket', () => {
     expect(other.message.id).not.toBe(first.message.id);
   });
 
+  test('overlapping room checks revoke a removed member only once', async () => {
+    const owner = await joined('owner');
+    const member = await joined('member');
+    const serverMember = chat.io.sockets.sockets.get(member.id);
+    const emitEvent = jest.spyOn(serverMember, 'emit');
+    const originalExec = mongoose.Query.prototype.exec;
+    let pending = 0;
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const exec = jest
+      .spyOn(mongoose.Query.prototype, 'exec')
+      .mockImplementation(async function (...args) {
+        const filter = this.getFilter();
+        if (
+          this.model === WorkspaceMember &&
+          this.op === 'find' &&
+          filter.userId?.$in?.length === 2
+        ) {
+          pending += 1;
+          if (pending === 2) release();
+          await gate;
+        }
+        return originalExec.apply(this, args);
+      });
+    try {
+      await api('delete', `/members/${users.member.id}`, 'owner').expect(200);
+      const results = await Promise.all([
+        send(owner, 'first after removal', 'race-message-0001'),
+        send(owner, 'second after removal', 'race-message-0002'),
+      ]);
+      expect(results.every((result) => result.ok)).toBe(true);
+      await waitUntil(() => owner.received.length === 2);
+      await waitUntil(() => member.revoked.length >= 1);
+      expect(pending).toBeGreaterThanOrEqual(2);
+      expect(
+        emitEvent.mock.calls.filter(([event]) => event === 'chat:revoked')
+      ).toEqual([['chat:revoked', { workspaceId }]]);
+      expect(member.revoked).toEqual([{ workspaceId }]);
+      expect(member.received).toEqual([]);
+      expect(
+        await send(member, 'forbidden', 'race-message-0003')
+      ).toMatchObject({ ok: false, code: 'forbidden' });
+    } finally {
+      release();
+      exec.mockRestore();
+      emitEvent.mockRestore();
+    }
+  });
+
   test('a removed member stops receiving and cannot send', async () => {
     const owner = await joined('owner');
     const member = await joined('member');
