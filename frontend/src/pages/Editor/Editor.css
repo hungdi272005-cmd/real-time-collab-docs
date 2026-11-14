@@ -178,12 +178,13 @@
 }
 .sync-editor-paper-area .ProseMirror-yjs-cursor {
   position: relative;
-  display: inline-block;
+  /* Keep remote carets inside the text flow without creating a word-wrap boundary. */
+  display: inline;
   height: 1.2em;
   margin: 0 -1px;
   border-right: 1px solid;
   border-left: 1px solid;
-  vertical-align: text-bottom;
+  vertical-align: baseline;
   pointer-events: none;
 }
 .sync-editor-paper-area .ProseMirror-yjs-cursor > div {
