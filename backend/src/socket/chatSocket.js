@@ -50,7 +50,10 @@ export const attachChatSocket = (
   });
 
   const evict = (socket, workspaceId) => {
-    socket.leave(roomOf(workspaceId));
+    const room = roomOf(workspaceId);
+    // Concurrent checks may hold the same socket after another check evicted it.
+    if (!socket.rooms.has(room)) return;
+    socket.leave(room);
     socket.emit('chat:revoked', { workspaceId });
   };
 
