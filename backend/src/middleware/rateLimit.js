@@ -1,0 +1,41 @@
+import rateLimit from 'express-rate-limit';
+
+const positiveInt = (value, fallback) => {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const createLimiter = ({ windowMs, limit, message, ...options }) =>
+  rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { message },
+    ...options,
+  });
+
+// Chỉ đếm lần đăng nhập thất bại, để người dùng thật không bị khoá vì đăng nhập nhiều.
+export const createLoginLimiter = (options = {}) =>
+  createLimiter({
+    windowMs: 15 * 60 * 1000,
+    limit: positiveInt(process.env.LOGIN_RATE_LIMIT, 10),
+    skipSuccessfulRequests: true,
+    message: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 15 phút',
+    ...options,
+  });
+
+export const createRegisterLimiter = (options = {}) =>
+  createLimiter({
+    windowMs: 60 * 60 * 1000,
+    limit: positiveInt(process.env.REGISTER_RATE_LIMIT, 20),
+    message: 'Đăng ký quá nhiều lần, vui lòng thử lại sau',
+    ...options,
+  });
+
+// Bộ test API tạo hàng chục tài khoản từ cùng một IP; giới hạn được kiểm thử
+// riêng trong tests/apiHardening.test.js.
+const skipInTests = () => process.env.NODE_ENV === 'test';
+
+export const loginLimiter = createLoginLimiter({ skip: skipInTests });
+export const registerLimiter = createRegisterLimiter({ skip: skipInTests });

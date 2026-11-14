@@ -1,5 +1,6 @@
 import express from 'express';
 import { register, login } from '../controllers/authController.js';
+import { loginLimiter, registerLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -41,8 +42,10 @@ const router = express.Router();
  *         description: Đăng ký tài khoản thành công
  *       400:
  *         description: Email đã tồn tại
+ *       429:
+ *         description: Đăng ký quá nhiều lần
  */
-router.post('/register', register);
+router.post('/register', registerLimiter, register);
 
 /**
  * @swagger
@@ -71,7 +74,9 @@ router.post('/register', register);
  *         description: Đăng nhập thành công, trả về token
  *       400:
  *         description: Tài khoản hoặc mật khẩu không chính xác
+ *       429:
+ *         description: Đăng nhập sai quá nhiều lần
  */
-router.post('/login', login);
+router.post('/login', loginLimiter, login);
 
 export default router;
