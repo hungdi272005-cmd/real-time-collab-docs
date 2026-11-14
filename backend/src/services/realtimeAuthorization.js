@@ -5,6 +5,81 @@ const drains = new WeakMap();
 export const drainRealtimeMessages = (socket) =>
   drains.get(socket)?.() || Promise.resolve();
 
+// Gộp nhiều lần hỏi thành một truy vấn mà không dùng dữ liệu cũ: lô mới chỉ
+// bắt đầu sau khi lô đang chạy kết thúc, nên mỗi người hỏi luôn nhận kết quả
+// của một lần đọc database bắt đầu SAU lúc họ hỏi. Đây không phải cache.
+// load(keys) trả về Map(key -> value).
+export const createBatchedReader = (load) => {
+  let active = Promise.resolve();
+  let pending = null;
+  return (key) => {
+    if (!pending) {
+      const batch = { keys: new Set() };
+      const start = () => {
+        pending = null;
+        active = load([...batch.keys]);
+        return active;
+      };
+      batch.result = active.then(start, start);
+      pending = batch;
+    }
+    const { result } = pending;
+    pending.keys.add(key);
+    return result.then((values) => values.get(key));
+  };
+};
+
+const QUERY_OPTIONS = { maxTimeMS: 2000, bufferCommands: false };
+
+// key: `${documentId}:${workspaceId}` -> true nếu tài liệu còn tồn tại.
+const readDocument = createBatchedReader(async (keys) => {
+  const documents = await Document.find({
+    _id: { $in: keys.map((key) => key.split(':')[0]) },
+    isDeleted: { $ne: true },
+  })
+    .select('_id workspaceId')
+    .setOptions(QUERY_OPTIONS)
+    .lean();
+  return new Map(
+    documents.map((document) => [
+      `${document._id}:${document.workspaceId}`,
+      true,
+    ])
+  );
+});
+
+// key: `${workspaceId}:${userId}` -> role của membership đang hoạt động.
+const readRole = createBatchedReader(async (keys) => {
+  const usersByWorkspace = new Map();
+  for (const key of keys) {
+    const [workspaceId, userId] = key.split(':');
+    if (!usersByWorkspace.has(workspaceId))
+      usersByWorkspace.set(workspaceId, []);
+    usersByWorkspace.get(workspaceId).push(userId);
+  }
+  const memberships = await Promise.all(
+    [...usersByWorkspace].map(([workspaceId, userIds]) =>
+      WorkspaceMember.find({
+        workspaceId,
+        userId: { $in: userIds },
+        isActive: { $ne: false },
+        role: { $in: ['owner', 'editor', 'viewer'] },
+      })
+        .select('workspaceId userId role')
+        .setOptions(QUERY_OPTIONS)
+        .lean()
+    )
+  );
+  return new Map(
+    memberships
+      .flat()
+      .map(({ workspaceId, userId, role }) => [
+        `${workspaceId}:${userId}`,
+        role,
+      ])
+  );
+});
+
 export const getRealtimeAccess = async ({
   documentId,
   workspaceId,
@@ -12,23 +87,16 @@ export const getRealtimeAccess = async ({
 }) => {
   if (![documentId, workspaceId, userId].every(mongoose.isValidObjectId))
     return { reason: 'access-revoked' };
-  const [document, membership] = await Promise.all([
-    Document.findOne({ _id: documentId, workspaceId, isDeleted: { $ne: true } })
-      .select('_id')
-      .setOptions({ maxTimeMS: 2000, bufferCommands: false })
-      .lean(),
-    WorkspaceMember.findOne({
-      workspaceId,
-      userId,
-      isActive: { $ne: false },
-      role: { $in: ['owner', 'editor', 'viewer'] },
-    })
-      .select('role')
-      .setOptions({ maxTimeMS: 2000, bufferCommands: false })
-      .lean(),
+  // ObjectId hợp lệ có thể viết hoa; database trả về dạng chữ thường.
+  const ids = [documentId, workspaceId, userId].map((id) =>
+    String(id).toLowerCase()
+  );
+  const [exists, role] = await Promise.all([
+    readDocument(`${ids[0]}:${ids[1]}`),
+    readRole(`${ids[1]}:${ids[2]}`),
   ]);
-  if (!document) return { reason: 'document-deleted' };
-  return membership ? { role: membership.role } : { reason: 'access-revoked' };
+  if (!exists) return { reason: 'document-deleted' };
+  return role ? { role } : { reason: 'access-revoked' };
 };
 
 // Express and Yjs run in separate processes. Read the shared database rather

@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { EventEmitter } from 'node:events';
 import {
+  createBatchedReader,
   guardRealtimeMessages,
   drainRealtimeMessages,
 } from '../src/services/realtimeAuthorization.js';
@@ -114,4 +115,62 @@ test('shutdown drains accepted frames and stops accepting new frames', async () 
   await drain;
   expect(handle.mock.calls).toEqual([['accepted edit']]);
   socket.close(1000, 'done');
+});
+
+describe('createBatchedReader', () => {
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  test('answers callers from the same moment with one read', async () => {
+    const load = jest.fn(
+      async (keys) => new Map(keys.map((key) => [key, key.toUpperCase()]))
+    );
+    const read = createBatchedReader(load);
+
+    const results = await Promise.all([read('a'), read('b'), read('a')]);
+
+    expect(results).toEqual(['A', 'B', 'A']);
+    expect(load.mock.calls).toEqual([[['a', 'b']]]);
+    expect(await read('missing-from-result')).toBe('MISSING-FROM-RESULT');
+  });
+
+  test('never answers a caller from a read that started before it asked', async () => {
+    const reads = [deferred(), deferred()];
+    const load = jest.fn(() => reads[load.mock.calls.length - 1].promise);
+    const read = createBatchedReader(load);
+
+    const early = read('member');
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    // Access is revoked while the first read is in flight; these callers ask
+    // after that read started, so they must wait for a newer one.
+    const late = Promise.all([read('member'), read('other')]);
+    reads[0].resolve(new Map([['member', 'editor']]));
+    expect(await early).toBe('editor');
+
+    await Promise.resolve();
+    expect(load.mock.calls[1]).toEqual([['member', 'other']]);
+    reads[1].resolve(new Map([['other', 'viewer']]));
+    expect(await late).toEqual([undefined, 'viewer']);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  test('a failed read rejects only its own callers', async () => {
+    const load = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('DB unavailable'))
+      .mockResolvedValue(new Map([['key', 'value']]));
+    const read = createBatchedReader(load);
+
+    await expect(read('key')).rejects.toThrow('DB unavailable');
+    expect(await read('key')).toBe('value');
+  });
 });

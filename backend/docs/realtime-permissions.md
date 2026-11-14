@@ -6,11 +6,12 @@ Ticket chỉ xác thực danh tính lúc mở WebSocket. Role trong ticket khôn
 
 - Kiểm tra khi handshake, kiểm tra lại sau khi khôi phục phòng và trước khi gửi dữ liệu cho kết nối mới.
 - Trước mỗi bản tin đi vào phòng, đọc lại membership và tài liệu. Bản tin chỉ được xử lý nếu quyền vẫn hợp lệ; các bản tin cùng socket được xử lý theo thứ tự.
+- Các lần đọc quyền diễn ra cùng lúc được gộp thành một lô: một truy vấn `documents` và một truy vấn `workspacemembers` cho mỗi workspace, thay cho hai truy vấn mỗi bản tin. Lô mới chỉ bắt đầu sau khi lô đang chạy kết thúc, nên mỗi bản tin luôn được xác nhận bằng một lần đọc database bắt đầu **sau** khi bản tin đến. Đây không phải cache: không có kết quả nào được dùng lại cho bản tin đến sau.
 - Kiểm tra định kỳ mỗi 2 giây để phát hiện thay đổi ngay cả khi người dùng không gõ. Độ trễ thông thường khoảng 2 giây cộng thời gian truy vấn; không phải thông báo tức thì bằng push từ Express.
 - Khi MongoDB lỗi hoặc kiểm tra quá 3 giây: đóng kết nối, không áp dụng bản tin chưa xác minh. Giới hạn hàng đợi 64 bản tin/socket; vượt giới hạn thì yêu cầu kết nối lại.
 - Khi server dừng bình thường: ngừng nhận bản tin mới, xử lý xong những bản tin đang chờ kiểm tra, rồi lưu tài liệu.
 
-Express và Yjs là hai tiến trình riêng; cơ chế này không cần Redis hoặc MongoDB change streams, nên chạy được với MongoDB standalone hiện tại. Chi phí đọc database tăng theo số kết nối và bản tin; cần đo tải trước khi chốt số người đồng thời.
+Express và Yjs là hai tiến trình riêng; cơ chế này không cần Redis hoặc MongoDB change streams, nên chạy được với MongoDB standalone hiện tại. Nhờ gộp lô, số truy vấn không còn tăng theo số bản tin mà bị giới hạn bởi số lượt đọc nối tiếp nhau; khi tải cao, một bản tin có thể phải chờ lô đang chạy xong rồi mới được kiểm tra. Vẫn cần đo tải trước khi chốt số người đồng thời.
 
 ## Khi quyền thay đổi
 
