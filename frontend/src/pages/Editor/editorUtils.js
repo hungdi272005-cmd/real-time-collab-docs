@@ -35,3 +35,34 @@ export const createDocumentStatsSelector = () => {
     return statistics;
   };
 };
+
+const PRESENCE_COLORS = ['#2563eb', '#9333ea', '#059669', '#d97706', '#db2777'];
+
+// The login API returns the account id as `id`; `_id` is kept for sessions
+// stored before that. The same account always gets the same colour.
+export const createPresenceUser = (user) => {
+  const id = user?.id || user?._id || null;
+  const identity = String(id || user?.email || user?.name || 'user');
+  const colorIndex = Array.from(identity).reduce(
+    (hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0,
+    0
+  );
+  return {
+    id: id ? String(id) : null,
+    name: user?.name || 'Thành viên',
+    color: PRESENCE_COLORS[colorIndex % PRESENCE_COLORS.length],
+  };
+};
+
+// One entry per account: the same person with several tabs or devices open
+// counts once. Clients that published no account id are counted per connection.
+export const collectParticipants = (awarenessStates) => {
+  const participants = new Map();
+  awarenessStates.forEach((state, clientId) => {
+    if (!state?.user?.name) return;
+    const key = state.user.id || `client:${clientId}`;
+    if (!participants.has(key))
+      participants.set(key, { clientId, ...state.user });
+  });
+  return Array.from(participants.values());
+};
