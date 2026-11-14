@@ -13,9 +13,13 @@ Chỉ `owner` và `editor` được mời thành viên. Role gửi từ client k
 
 ```json
 {
-  "userId": "<USER_ID>"
+  "email": "nguyenvana@gmail.com"
 }
 ```
+
+`email` phải là email của một tài khoản đã đăng ký; so khớp không phân biệt hoa thường. Client cũ vẫn có thể gửi `{ "userId": "<USER_ID>" }`; nếu gửi cả hai thì `email` được dùng.
+
+Lỗi: `400` email sai định dạng, `404` không có tài khoản dùng email này, `409` tài khoản đã là thành viên.
 
 Response thành công trả về `201` và member có `role: "viewer"`. Nếu mời lại member đã bị xóa mềm, member được kích hoạt lại và trả về `200`.
 

@@ -3,8 +3,8 @@ import axiosClient from './axiosClient';
 export const workspaceApi = {
   getMembers: (workspaceId, config) =>
     axiosClient.get(`/workspaces/${workspaceId}/members`, config),
-  inviteMember: (workspaceId, userId) =>
-    axiosClient.post(`/workspaces/${workspaceId}/members`, { userId }),
+  inviteMember: (workspaceId, email) =>
+    axiosClient.post(`/workspaces/${workspaceId}/members`, { email }),
   updateMemberRole: (workspaceId, userId, role) =>
     axiosClient.patch(`/workspaces/${workspaceId}/members/${userId}/role`, {
       role,
