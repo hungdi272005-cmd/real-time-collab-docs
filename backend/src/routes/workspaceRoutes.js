@@ -175,11 +175,15 @@ router.get(
  *           schema:
  *             type: object
  *             required:
- *               - userId
+ *               - email
  *             properties:
+ *               email:
+ *                 type: string
+ *                 description: Email của tài khoản đã đăng ký cần mời (không phân biệt hoa thường)
+ *                 example: nguyenvana@gmail.com
  *               userId:
  *                 type: string
- *                 description: ID của user cần mời
+ *                 description: ID của user cần mời; chỉ dùng khi không gửi email
  *                 example: 6ac909992e019286024b16cd5
  *     responses:
  *       201:
@@ -187,13 +191,13 @@ router.get(
  *       200:
  *         description: Kích hoạt lại thành viên đã bị xóa mềm
  *       400:
- *         description: workspaceId hoặc userId không hợp lệ
+ *         description: Email, workspaceId hoặc userId không hợp lệ
  *       401:
  *         description: Token không hợp lệ hoặc chưa đăng nhập
  *       403:
  *         description: Không phải thành viên hoặc không đủ quyền
  *       404:
- *         description: User cần mời không tồn tại
+ *         description: Không có tài khoản nào dùng email hoặc userId này
  *       409:
  *         description: User đã là thành viên
  */

@@ -4,6 +4,8 @@ import {
   normalizeLink,
   countText,
   createDocumentStatsSelector,
+  createPresenceUser,
+  collectParticipants,
 } from '../src/pages/Editor/editorUtils.js';
 
 test('normalizes supported links and rejects executable or malformed URLs', () => {
@@ -60,4 +62,44 @@ test('moving the selection does not rescan content; document changes refresh the
   text = 'Nội dung đã cập nhật';
   assert.deepEqual(select({ editor }), { words: 5, characters: text.length });
   assert.equal(reads, 2);
+});
+
+test('presence identity uses the account id returned by the login API', () => {
+  const account = { id: 'a1', name: 'An', email: 'an@example.com' };
+  const presence = createPresenceUser(account);
+
+  assert.equal(presence.id, 'a1');
+  assert.equal(presence.name, 'An');
+  assert.deepEqual(createPresenceUser({ ...account }), presence);
+  assert.equal(createPresenceUser({ _id: 'legacy', name: 'An' }).id, 'legacy');
+  assert.deepEqual(createPresenceUser(null), {
+    id: null,
+    name: 'Thành viên',
+    color: createPresenceUser(undefined).color,
+  });
+});
+
+test('one account open in several tabs counts as one participant', () => {
+  const an = createPresenceUser({ id: 'a1', name: 'An' });
+  const binh = createPresenceUser({ id: 'b2', name: 'Bình' });
+  const states = new Map([
+    [1, { user: an }],
+    [2, { user: an }],
+    [3, { user: binh }],
+    [4, { cursor: {} }],
+    [5, { user: { id: null, name: 'Khách' } }],
+    [6, { user: { id: null, name: 'Khách' } }],
+  ]);
+
+  const participants = collectParticipants(states);
+
+  assert.deepEqual(
+    participants.map(({ clientId, name }) => [clientId, name]),
+    [
+      [1, 'An'],
+      [3, 'Bình'],
+      [5, 'Khách'],
+      [6, 'Khách'],
+    ]
+  );
 });

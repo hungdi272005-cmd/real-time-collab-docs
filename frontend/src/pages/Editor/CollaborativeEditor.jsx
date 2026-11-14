@@ -16,7 +16,11 @@ import {
   TextAlign,
   CollaborationPresence,
 } from './editorExtensions';
-import { normalizeLink } from './editorUtils';
+import {
+  collectParticipants,
+  createPresenceUser,
+  normalizeLink,
+} from './editorUtils';
 import EditorFooter from './EditorFooter';
 import { Pagination } from './Pagination';
 import { EditorShortcuts } from './editorShortcuts';
@@ -47,17 +51,8 @@ const ConnectedEditor = ({
   );
 
   useEffect(() => {
-    const updatePresence = () => {
-      const states = Array.from(provider.awareness.getStates().entries());
-      const participants = new Map();
-      states.forEach(([clientId, state]) => {
-        if (!state.user?.name) return;
-        const key = state.user.id || clientId;
-        if (!participants.has(key))
-          participants.set(key, { clientId, ...state.user });
-      });
-      setPresence(Array.from(participants.values()));
-    };
+    const updatePresence = () =>
+      setPresence(collectParticipants(provider.awareness.getStates()));
     provider.awareness.on('change', updatePresence);
     updatePresence();
     return () => provider.awareness.off('change', updatePresence);
@@ -343,17 +338,7 @@ const CollaborativeEditor = () => {
             : current
         ),
     });
-    const palette = ['#2563eb', '#9333ea', '#059669', '#d97706', '#db2777'];
-    const identity = user?._id || user?.email || user?.name || 'user';
-    const colorIndex = Array.from(identity).reduce(
-      (hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0,
-      0
-    );
-    provider.awareness.setLocalStateField('user', {
-      id: user?._id || null,
-      name: user?.name || 'Thành viên',
-      color: palette[colorIndex % palette.length],
-    });
+    provider.awareness.setLocalStateField('user', createPresenceUser(user));
 
     setConnection({
       manager,

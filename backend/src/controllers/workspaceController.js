@@ -98,7 +98,7 @@ export const inviteWorkspaceMember = async (req, res) => {
   try {
     const result = await inviteMember(
       req.params.workspaceId,
-      req.body.userId,
+      { email: req.body.email, userId: req.body.userId },
       req.user.id
     );
 
