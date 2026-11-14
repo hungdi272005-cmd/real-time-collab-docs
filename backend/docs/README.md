@@ -27,7 +27,7 @@ Authorization: Bearer <JWT_TOKEN>
 
 ## Chạy thử Yjs WebSocket
 
-Yjs WebSocket chạy như một tiến trình riêng và dùng cùng MongoDB với Express. Cấu hình `MONGODB_URI`, `JWT_SECRET`, `YJS_HOST` (mặc định `127.0.0.1`) và `YJS_PORT` (mặc định `1234`) trong `backend/.env`.
+Yjs WebSocket chạy như một tiến trình riêng và dùng cùng MongoDB với Express. Cấu hình `MONGODB_URI`, `JWT_SECRET`, `YJS_HOST` (mặc định `127.0.0.1`) và `YJS_PORT` (mặc định `1234`) trong `backend/.env`; sao chép từ `backend/.env.example`.
 
 Chạy Express và Yjs server ở hai terminal:
 
@@ -36,7 +36,7 @@ npm --prefix backend run dev
 npm --prefix backend run dev:yjs
 ```
 
-Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
+Frontend mặc định gọi API ở `http://localhost:5000/api` và Yjs ở `ws://127.0.0.1:1234`. Khi dùng địa chỉ khác, đặt `VITE_API_URL` và `VITE_YJS_URL` trong `frontend/.env.local` (mẫu: `frontend/.env.example`). Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
 
 ## Bảo mật API
 

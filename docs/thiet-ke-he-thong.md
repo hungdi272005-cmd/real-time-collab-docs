@@ -170,6 +170,8 @@ docker compose up --build
 | `mongodb`       | 27017 | Database                |
 | `mongo-express` | 8082  | Xem database            |
 
+`mongodb` và `mongo-express` chỉ mở trên `127.0.0.1` của máy chạy Docker. Biến môi trường: xem mục 5 trong `README.md`.
+
 Chạy không dùng Docker: `npm run dev` và `npm run dev:yjs` trong `backend/`, rồi `npm run dev` trong `frontend/`.
 
 ## 8. Điều chỉnh so với báo cáo tổng quan (đã chốt)
