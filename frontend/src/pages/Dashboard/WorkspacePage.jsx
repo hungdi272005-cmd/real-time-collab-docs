@@ -5,6 +5,7 @@ import { workspaceApi } from '../../api/workspaceApi';
 import { documentApi } from '../../api/documentApi';
 import WorkspaceMembers from '../../components/workspace/WorkspaceMembers';
 import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
+import WorkspaceChat from '../../components/workspace/WorkspaceChat';
 import DocumentList from '../../components/workspace/DocumentList';
 import ThemeToggle from '../../components/ThemeToggle';
 import './Workspace.css';
@@ -130,6 +131,7 @@ const WorkspacePage = () => {
   const tabItems = [
     { id: 'workspace', label: 'Tổng quan' },
     { id: 'documents', label: 'Tài liệu' },
+    { id: 'chat', label: 'Chat' },
     { id: 'members', label: 'Thành viên' },
     { id: 'activity', label: 'Hoạt động' },
   ];
@@ -293,6 +295,12 @@ const WorkspacePage = () => {
                         <small>Xem và quản lý tài liệu của nhóm</small>
                       </div>
                     </button>
+                    <button onClick={() => setActiveTab('chat')}>
+                      <div>
+                        <strong>Chat</strong>
+                        <small>Trò chuyện với các thành viên trong nhóm</small>
+                      </div>
+                    </button>
                     <button onClick={() => setActiveTab('activity')}>
                       <div>
                         <strong>Hoạt động</strong>
@@ -369,6 +377,16 @@ const WorkspacePage = () => {
                       onDocumentsChange={setDocuments}
                     />
                   )}
+                </section>
+              )}
+
+              {activeTab === 'chat' && (
+                <section className="workspace-panel">
+                  <WorkspaceChat
+                    key={workspaceId}
+                    workspaceId={workspaceId}
+                    user={user}
+                  />
                 </section>
               )}
 

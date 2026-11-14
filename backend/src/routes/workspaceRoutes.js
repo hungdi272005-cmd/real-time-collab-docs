@@ -10,6 +10,7 @@ import {
   checkWorkspaceAccess,
   checkWorkspaceRole,
 } from '../controllers/workspaceController.js';
+import { getWorkspaceMessages } from '../controllers/chatController.js';
 import { authenticate } from '../middleware/authenticate.js';
 import {
   checkWorkspaceMember,
@@ -100,6 +101,54 @@ router.get(
   authenticate,
   checkWorkspaceMember,
   getWorkspaceActivities
+);
+
+/**
+ * @swagger
+ * /api/workspaces/{workspaceId}/messages:
+ *   get:
+ *     summary: Lấy lịch sử chat của Workspace
+ *     description: Phân trang theo con trỏ. Không gửi con trỏ để lấy trang mới nhất; `before` lấy các tin cũ hơn, `after` lấy các tin mới hơn. Tin nhắn luôn xếp từ cũ đến mới. Gửi tin nhắn qua Socket.IO (sự kiện `chat:send`).
+ *     tags: [Workspaces]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: workspaceId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: before
+ *         schema:
+ *           type: string
+ *         description: ID tin nhắn; trả về các tin cũ hơn tin này
+ *       - in: query
+ *         name: after
+ *         schema:
+ *           type: string
+ *         description: ID tin nhắn; trả về các tin mới hơn tin này
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 30
+ *           maximum: 100
+ *     responses:
+ *       200:
+ *         description: Danh sách tin nhắn và cờ hasMore
+ *       400:
+ *         description: Con trỏ hoặc limit không hợp lệ
+ *       401:
+ *         description: Token không hợp lệ hoặc chưa đăng nhập
+ *       403:
+ *         description: User không thuộc Workspace
+ */
+router.get(
+  '/:workspaceId/messages',
+  authenticate,
+  checkWorkspaceMember,
+  getWorkspaceMessages
 );
 
 /**
