@@ -15,7 +15,7 @@ const DEFAULT_CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173';
 // Chỉ các origin trong CORS_ORIGINS (phân tách bằng dấu phẩy) được gọi API từ
 // trình duyệt. Request không có header Origin (curl, test, server khác) không
 // thuộc phạm vi CORS nên vẫn đi qua.
-const allowedOrigins = (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS)
+export const allowedOrigins = (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS)
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);

@@ -70,7 +70,8 @@ Copy-Item backend/.env.example backend/.env
 Sau khi sao chép, đổi `JWT_SECRET` thành một chuỗi ngẫu nhiên. Frontend đọc
 `VITE_API_URL` (mặc định `http://localhost:5000/api`) và `VITE_YJS_URL` (mặc định
 `ws://127.0.0.1:1234`); Vite chỉ đọc hai biến này lúc khởi động dev server hoặc
-lúc build, nên phải chạy lại sau khi sửa.
+lúc build, nên phải chạy lại sau khi sửa. Chat (Socket.IO) dùng chung origin với
+`VITE_API_URL`; đặt `VITE_SOCKET_URL` nếu cần địa chỉ khác.
 
 Trong Docker Compose, MongoDB (`27017`) và mongo-express (`8082`) chỉ mở trên
 `127.0.0.1` của máy chạy Docker vì MongoDB dev không bật xác thực. Frontend,

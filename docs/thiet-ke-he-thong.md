@@ -40,7 +40,7 @@ flowchart LR
 | UC2–UC5 Workspace và tài liệu | Đã làm                                            |
 | UC6 Cùng chỉnh sửa (Yjs)      | Đã có PoC; còn thiếu hiển thị người đang tham gia |
 | UC7 Lịch sử hoạt động         | Có API, giao diện chưa nối                        |
-| UC8 Chat                      | Chưa làm (tuần 6)                                 |
+| UC8 Chat                      | Đã làm: chat theo workspace, tab Chat             |
 | UC9–UC10 Quản lý thành viên   | Có API, giao diện chưa nối                        |
 
 ## 3. Kiến trúc
@@ -53,14 +53,14 @@ flowchart LR
   end
   UI -- REST / JWT --> API[Express API :5000]
   YC -- WebSocket + ticket --> YJS[Yjs server :1234]
-  UI -. Socket.IO (dự kiến) .-> API
+  UI -- Socket.IO (chat) / JWT --> API
   API --> DB[(MongoDB)]
   YJS --> DB
 ```
 
 - **Express API** (`backend/src/server.js`): auth, workspace, thành viên, tài liệu, hoạt động. Cấu trúc gồm `routes`, `controllers`, `services`, `middleware` và `models`.
 - **Yjs server** (`backend/src/yjsServer.js`): một tiến trình riêng. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Server nạp `documentstates` cùng `documentupdates`, gom update thành lô và xác nhận lưu qua bản tin WebSocket riêng sau khi MongoDB ghi thành công. Snapshot được tạo định kỳ và khi đóng phòng; chỉ dọn log sau khi snapshot và `documents.content` đều ghi thành công. Lỗi ghi được tự thử lại. Xem [chi tiết lưu và khôi phục](../backend/docs/document-persistence.md).
-- **Socket.IO**: dành cho chat, presence và thông báo; tách khỏi phần đồng bộ tài liệu.
+- **Socket.IO** (`backend/src/socket/chatSocket.js`): chat theo workspace, chạy chung tiến trình và cổng với Express API, tách khỏi phần đồng bộ tài liệu. Tin nhắn được gửi qua socket và lưu vào `messages`; lịch sử đọc qua REST. Membership được kiểm tra lại từ database khi đọc, khi gửi và trước mỗi lần phát tin. Xem [Chat API](../backend/docs/chat-api.md).
 
 ### Luồng mở và chỉnh sửa tài liệu
 
@@ -106,7 +106,7 @@ erDiagram
   DOCUMENT { ObjectId _id ObjectId workspaceId string title ObjectId createdBy mixed content bool isDeleted date deletedAt date updatedAt }
   DOCUMENT_STATE { ObjectId _id ObjectId documentId binary snapshot date updatedAt }
   DOCUMENT_UPDATE { ObjectId _id ObjectId documentId binary updateData date createdAt }
-  MESSAGE { ObjectId _id ObjectId workspaceId ObjectId userId string content date createdAt }
+  MESSAGE { ObjectId _id ObjectId workspaceId ObjectId userId string content string clientId date createdAt }
   ACTIVITY { ObjectId _id ObjectId workspaceId ObjectId userId string action ObjectId targetId date createdAt }
 ```
 
@@ -125,6 +125,8 @@ erDiagram
 | PATCH              | `/api/workspaces/:workspaceId/members/:userId/role`             | owner                           |
 | DELETE             | `/api/workspaces/:workspaceId/members/:userId`                  | owner                           |
 | GET                | `/api/workspaces/:workspaceId/activities`                       | Thành viên                      |
+| GET                | `/api/workspaces/:workspaceId/messages`                         | Thành viên                      |
+| Socket.IO          | `http://<host>:5000`, sự kiện `chat:join`, `chat:send`          | JWT + thành viên                |
 | GET, POST          | `/api/workspaces/:workspaceId/documents`                        | Thành viên / owner, editor      |
 | GET, PATCH, DELETE | `/api/workspaces/:workspaceId/documents/:documentId`            | Thành viên / owner, editor      |
 | POST               | `/api/workspaces/:workspaceId/documents/:documentId/yjs-ticket` | owner, editor, viewer (chỉ xem) |
@@ -179,4 +181,5 @@ Chạy không dùng Docker: `npm run dev` và `npm run dev:yjs` trong `backend/`
 1. **Vai trò:** giữ 3 vai trò `owner` / `editor` / `viewer`. "Thành viên" trong báo cáo tương ứng với `editor`; `viewer` là vai trò chỉ xem được bổ sung thêm. Thành viên mới mặc định là `viewer`, và owner nâng lên `editor` khi cần.
 2. **`documentStates`:** đã thêm, như mô tả ở mục 3 và 4.
 3. **Đường dẫn API tài liệu:** giữ dạng lồng `/api/workspaces/:workspaceId/documents/:documentId` thay cho `/api/documents/:id`, để quyền workspace được kiểm tra ngay từ đường dẫn.
-4. **Cấu trúc backend:** giữ cách chia theo lớp (`routes`, `controllers`, `services`, `middleware`, `models`) thay cho `modules/`. Phần Socket.IO sẽ đặt ở `src/socket/` khi làm chat.
+4. **Cấu trúc backend:** giữ cách chia theo lớp (`routes`, `controllers`, `services`, `middleware`, `models`) thay cho `modules/`. Phần Socket.IO đặt ở `src/socket/`.
+5. **Phạm vi chat:** chat theo workspace (một cuộc trò chuyện chung cho mỗi workspace), không tách theo từng tài liệu; khớp với `messages.workspaceId` và UC8.

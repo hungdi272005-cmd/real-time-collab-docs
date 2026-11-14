@@ -24,6 +24,7 @@ Authorization: Bearer <JWT_TOKEN>
 - [Phân quyền realtime trên kết nối đang mở](./realtime-permissions.md)
 - [Kiểm thử tải realtime](./realtime-load.md)
 - [Activity API](./activity-api.md)
+- [Chat API (REST + Socket.IO)](./chat-api.md)
 
 ## Chạy thử Yjs WebSocket
 
@@ -57,6 +58,8 @@ Response `500` chỉ trả `{ "message": "Lỗi server" }`; chi tiết lỗi đ�
 | `owner`  | Quản lý workspace, member, document                  |
 | `editor` | Xem, tạo, đổi tên và xóa document; có thể mời member |
 | `viewer` | Xem workspace, member, document và activity          |
+
+Chat của workspace mở cho cả ba role.
 
 `isEditable` là trường được tính trong response của API mở tài liệu. Trường này là `true` với `owner`/`editor` và `false` với `viewer`; không lưu thành một field riêng trong database.
 
