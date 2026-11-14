@@ -1,23 +1,23 @@
 # Kiểm tra giao diện quản lý workspace
 
-Chuẩn bị một workspace và các tài khoản owner, editor, viewer; một tài khoản đã đăng ký nhưng chưa tham gia workspace. Mở workspace từ dashboard. Form mời dùng `userId` của tài khoản, không dùng email.
+Chuẩn bị một workspace và các tài khoản owner, editor, viewer; một tài khoản đã đăng ký nhưng chưa tham gia workspace. Mở workspace từ dashboard. Form mời dùng email của tài khoản đã đăng ký.
 
 ## Thành viên
 
-| Trường hợp         | Thao tác                                          | Kết quả mong đợi                                                               |
-| ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Danh sách          | Mở tab Thành viên bằng mỗi role                   | Hiện tên, email, ID, vai trò và số thành viên; không hiện thành viên đã bị xóa |
-| Mời thành công     | Owner hoặc editor nhập ID tài khoản chưa tham gia | Thành viên xuất hiện ngay với role viewer; có thông báo thành công             |
-| ID không hợp lệ    | Nhập `abc`                                        | Hiện lỗi trong form, không gửi API                                             |
-| User không tồn tại | Nhập ID 24 ký tự hợp lệ nhưng không có trong DB   | Hiện thông báo lỗi từ BE, giữ form để sửa                                      |
-| Mời trùng          | Nhập ID thành viên hiện tại                       | Hiện lỗi từ BE; danh sách không bị nhân đôi                                    |
-| Viewer             | Đăng nhập viewer, mở Thành viên                   | Chỉ xem; không có nút mời, đổi vai trò hoặc xóa                                |
-| Editor             | Đăng nhập editor, mở Thành viên                   | Có nút mời; không có nút đổi vai trò hoặc xóa                                  |
-| Đổi role           | Owner đổi viewer sang editor và ngược lại         | Xác nhận trong hộp thoại; danh sách cập nhật sau khi API thành công            |
-| Bảo vệ owner       | Owner xem dòng của owner                          | Không có nút đổi vai trò hoặc xóa                                              |
-| Hủy thao tác       | Mở hộp thoại xóa rồi bấm Hủy hoặc Escape          | Không gửi yêu cầu xóa, thành viên vẫn còn                                      |
-| Xóa thành viên     | Owner xác nhận xóa editor/viewer                  | Thành viên biến mất khỏi danh sách và số lượng giảm                            |
-| Mời lại            | Mời ID thành viên vừa bị xóa                      | Thành viên trở lại với role viewer                                             |
+| Trường hợp         | Thao tác                                             | Kết quả mong đợi                                                           |
+| ------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| Danh sách          | Mở tab Thành viên bằng mỗi role                      | Hiện tên, email, vai trò và số thành viên; không hiện thành viên đã bị xóa |
+| Mời thành công     | Owner hoặc editor nhập email tài khoản chưa tham gia | Thành viên xuất hiện ngay với role viewer; có thông báo thành công         |
+| Email không hợp lệ | Nhập `abc`                                           | Hiện lỗi trong form, không gửi API                                         |
+| User không tồn tại | Nhập email đúng định dạng nhưng chưa đăng ký         | Hiện thông báo lỗi từ BE, giữ form để sửa                                  |
+| Mời trùng          | Nhập email thành viên hiện tại                       | Hiện lỗi từ BE; danh sách không bị nhân đôi                                |
+| Viewer             | Đăng nhập viewer, mở Thành viên                      | Chỉ xem; không có nút mời, đổi vai trò hoặc xóa                            |
+| Editor             | Đăng nhập editor, mở Thành viên                      | Có nút mời; không có nút đổi vai trò hoặc xóa                              |
+| Đổi role           | Owner đổi viewer sang editor và ngược lại            | Xác nhận trong hộp thoại; danh sách cập nhật sau khi API thành công        |
+| Bảo vệ owner       | Owner xem dòng của owner                             | Không có nút đổi vai trò hoặc xóa                                          |
+| Hủy thao tác       | Mở hộp thoại xóa rồi bấm Hủy hoặc Escape             | Không gửi yêu cầu xóa, thành viên vẫn còn                                  |
+| Xóa thành viên     | Owner xác nhận xóa editor/viewer                     | Thành viên biến mất khỏi danh sách và số lượng giảm                        |
+| Mời lại            | Mời email thành viên vừa bị xóa                      | Thành viên trở lại với role viewer                                         |
 
 Phân quyền mời khớp BE hiện tại: `owner/editor`. Chỉ `owner` được đổi role và xóa thành viên. Mời thành công thêm người vào workspace ngay, không có bước chấp nhận qua email.
 
