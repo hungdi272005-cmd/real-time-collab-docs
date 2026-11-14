@@ -1,49 +1,45 @@
 import { createRequire } from 'node:module';
+import { guardRealtimeMessages } from '../services/realtimeAuthorization.js';
 
 const require = createRequire(import.meta.url);
 const decoding = require('lib0/decoding');
 const { messageYjsSyncStep1 } = require('y-protocols/sync');
 const { setupWSConnection } = require('y-websocket/bin/utils');
 
-// SyncStep1 requests server state and Awareness only carries presence;
-// SyncStep2 and Update can mutate the document. Throws on malformed frames.
-const isReadOnlySafe = (message) => {
-  const decoder = decoding.createDecoder(new Uint8Array(message));
-  const messageType = decoding.readVarUint(decoder);
-  if (messageType === 0)
-    return decoding.readVarUint(decoder) === messageYjsSyncStep1;
-  return messageType === 1;
-};
-
 // y-websocket v2 has no read-only option. Keep its room lifecycle, heartbeat
-// and outgoing broadcasts, but guard its incoming message handler.
-// The returned access object can be changed while the socket is open:
-// readOnly = true drops writes immediately, revoked = true drops everything.
+// and outgoing broadcasts, but guard its incoming message handler for viewers.
 export const setupDocumentConnection = (
   socket,
   request,
-  { docName, readOnly }
+  { docName, readOnly, authorize, role }
 ) => {
-  const access = { readOnly: Boolean(readOnly), revoked: false };
   const existingListeners = new Set(socket.listeners('message'));
   setupWSConnection(socket, request, { docName });
+  if (!readOnly && !authorize) return;
 
   const handlers = socket
     .listeners('message')
     .filter((handler) => !existingListeners.has(handler));
   handlers.forEach((handler) => socket.off('message', handler));
-  socket.on('message', (message) => {
-    if (access.revoked) return;
-    if (access.readOnly) {
-      try {
-        // Ignore write types, including the normal client's initial reply.
-        if (!isReadOnlySafe(message)) return;
-      } catch {
-        socket.close(1008, 'Invalid Yjs message');
+  const handleMessage = (message) => {
+    try {
+      const decoder = decoding.createDecoder(new Uint8Array(message));
+      const messageType = decoding.readVarUint(decoder);
+      // SyncStep1 requests server state; SyncStep2 and Update can mutate it.
+      // Ignore both write types, including the normal client's initial reply.
+      if (
+        readOnly &&
+        messageType === 0 &&
+        decoding.readVarUint(decoder) !== messageYjsSyncStep1
+      )
         return;
-      }
+      if (messageType !== 0 && messageType !== 1 && messageType !== 3) return;
+      handlers.forEach((handler) => handler(message));
+    } catch {
+      socket.close(1008, 'Invalid Yjs message');
     }
-    handlers.forEach((handler) => handler(message));
-  });
-  return access;
+  };
+  if (authorize)
+    guardRealtimeMessages(socket, handleMessage, { authorize, role });
+  else socket.on('message', handleMessage);
 };

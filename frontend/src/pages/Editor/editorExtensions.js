@@ -1,5 +1,18 @@
 import { Extension, Mark, mergeAttributes } from '@tiptap/react';
+import { yCursorPlugin } from 'y-prosemirror';
 import { normalizeLink } from './editorUtils';
+
+export const CollaborationPresence = Extension.create({
+  name: 'collaborationPresence',
+  addOptions() {
+    return { awareness: null };
+  },
+  addProseMirrorPlugins() {
+    return this.options.awareness
+      ? [yCursorPlugin(this.options.awareness)]
+      : [];
+  },
+});
 
 export const Underline = Mark.create({
   name: 'underline',

@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import Activity from '../models/Activity.js';
 import Document from '../models/Document.js';
 import { createAppError } from '../utils/controllerError.js';
-import { notifyAccessChanged } from '../utils/yjsAccessNotifier.js';
 
 const documentQuery = (workspaceId, documentId) => ({
   _id: documentId,
@@ -82,7 +81,7 @@ export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
     }
   );
 
-  // Client cập nhật quyền sửa theo role mới nhất mỗi lần kết nối lại.
+  // Trả kèm role lúc cấp vé; Yjs server vẫn tự kiểm tra lại quyền trong DB.
   return {
     ticket,
     expiresIn: 60,
@@ -181,8 +180,6 @@ export const deleteDocument = async (workspaceId, documentId, userId) => {
   if (!document) {
     throw createAppError('Không tìm thấy tài liệu trong Workspace', 404);
   }
-  // Ngắt mọi người đang mở tài liệu vừa bị xóa.
-  await notifyAccessChanged({ workspaceId, documentId: document._id });
 
   await Activity.create({
     workspaceId,

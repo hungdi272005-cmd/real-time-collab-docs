@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "dev:yjs": "nodemon src/yjsServer.js",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test:load": "node tests/load/run.js"
   },
   "dependencies": {
     "@tiptap/core": "^2.27.3",

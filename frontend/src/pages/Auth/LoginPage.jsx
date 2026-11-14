@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
+import ThemeToggle from '../../components/ThemeToggle';
 import './Auth.css';
 
 const LoginPage = () => {
@@ -42,7 +43,6 @@ const LoginPage = () => {
       <div className="auth-brand-panel">
         <div>
           <Link to="/" className="brand-header-link">
-            <span className="logo-icon">📝</span>
             <span className="logo-text">SyncDoc</span>
           </Link>
 
@@ -77,9 +77,11 @@ const LoginPage = () => {
 
       {/* 2. Cột Form đăng nhập bên phải (Responsive tự căn chỉnh trên Mobile) */}
       <div className="auth-form-panel">
+        <div className="auth-theme-control">
+          <ThemeToggle />
+        </div>
         {/* Logo xuất hiện trên Mobile khi cột trái bị ẩn */}
         <Link to="/" className="mobile-brand-header">
-          <span className="logo-icon">📝</span>
           <span className="logo-text">SyncDoc</span>
         </Link>
 
@@ -124,8 +126,9 @@ const LoginPage = () => {
                   className="toggle-password-btn"
                   onClick={() => setShowPassword(!showPassword)}
                   title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
-                  {showPassword ? '👁️' : '🔒'}
+                  {showPassword ? 'Ẩn' : 'Hiện'}
                 </button>
               </div>
             </div>

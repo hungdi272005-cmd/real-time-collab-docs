@@ -29,6 +29,8 @@ Response có thêm role và quyền chỉnh sửa của user hiện tại:
 
 `isEditable` là `true` với `owner`/`editor`, và `false` với `viewer`.
 
+`document.content` là bản JSON được cập nhật định kỳ khi tạo snapshot; editor phải khôi phục qua Yjs snapshot và update log để nhận nội dung mới nhất. Xem [cơ chế lưu và xác nhận “Đã lưu”](./document-persistence.md).
+
 ## Lấy vé kết nối Yjs WebSocket
 
 `POST /api/workspaces/{workspaceId}/documents/{documentId}/yjs-ticket`
@@ -44,17 +46,9 @@ Yêu cầu JWT và membership đang hoạt động. Response trả ticket có hi
 }
 ```
 
-Vé hết hạn sau 60 giây nên mỗi lần mất kết nối, frontend (`frontend/src/yjs/ticketedConnection.js`) xin vé mới rồi mới kết nối lại, giữ nguyên `Y.Doc` để không mất thay đổi chưa gửi, và cập nhật quyền sửa theo `isEditable`. Nếu endpoint trả 401/403/404, client ngừng kết nối lại và báo mất quyền / tài liệu đã bị xóa.
+`role` và `isEditable` phản ánh quyền tại thời điểm cấp vé; Yjs server vẫn tự kiểm tra lại quyền trong database.
 
-Endpoint cấp ticket cho `owner`, `editor` và `viewer`. Viewer nhận nội dung và các thay đổi realtime ở chế độ chỉ xem; không có thanh công cụ chỉnh sửa. Server kiểm tra membership hiện tại khi kết nối và bỏ qua các bản tin SyncStep2/Update từ viewer, kể cả khi client cố tự gửi thay đổi.
-
-Thu hồi quyền trên kết nối đang mở (`backend/src/utils/yjsAccessControl.js`): sau khi đổi role, xóa thành viên hoặc xóa tài liệu, API gọi `POST /internal/access-changed` trên Yjs server (cấu hình `YJS_INTERNAL_URL`, mặc định `http://127.0.0.1:1234`; xác thực bằng JWT ký từ `JWT_SECRET`, audience `yjs-internal`). Yjs server kiểm tra lại các kết nối liên quan:
-
-- Mất quyền (bị xóa khỏi workspace, tài liệu bị xóa): chặn mọi message ngay rồi đóng socket với mã `4403`. Client xin vé mới, nhận 403/404 và báo mất quyền.
-- Bị hạ xuống viewer: chặn ghi ngay rồi đóng với mã `4409`. Client tải lại tài liệu từ server ở chế độ chỉ xem.
-- Được nâng lên editor: đóng với mã `4409`; client kết nối lại với quyền sửa.
-
-Nếu không gọi được Yjs server, nó vẫn tự kiểm tra lại mọi kết nối mỗi 30 giây (`YJS_ACCESS_RECHECK_MS`).
+Endpoint cấp ticket cho `owner`, `editor` và `viewer`. Viewer nhận nội dung và các thay đổi realtime ở chế độ chỉ xem; không có thanh công cụ chỉnh sửa. Server kiểm tra quyền trước khi xử lý bản tin và định kỳ trên các socket đang mở. Khi role đổi, server đóng socket cũ và frontend tự kết nối lại để xác nhận quyền. Khi membership bị thu hồi hoặc tài liệu bị xóa, kết nối bị đóng và ngừng retry. SyncStep2/Update từ viewer không thể sửa nội dung server. Xem [phân quyền realtime](./realtime-permissions.md).
 
 ## Tạo tài liệu
 

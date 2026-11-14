@@ -1,18 +1,15 @@
 import dotenv from 'dotenv';
-import { once } from 'node:events';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { WebSocket, WebSocketServer } from 'ws';
-import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
-import { encodeSaveStatus } from './utils/saveStatusMessage.js';
+import { WebSocketServer } from 'ws';
 import {
-  checkDocumentAccess,
-  createConnectionRegistry,
-  handleAccessChangedRequest,
-} from './utils/yjsAccessControl.js';
-import { createYjsPersistence } from './utils/yjsPersistence.js';
+  getRealtimeAccess,
+  drainRealtimeMessages,
+} from './services/realtimeAuthorization.js';
+import { setupDocumentConnection } from './utils/readOnlyYjsConnection.js';
+import { createDocumentPersistence } from './services/documentPersistence.js';
 
 dotenv.config();
 
@@ -26,51 +23,32 @@ const {
 
 const HOST = process.env.YJS_HOST || '127.0.0.1';
 const PORT = Number(process.env.YJS_PORT || 1234);
-// Lưới an toàn khi API không báo được thay đổi quyền (Yjs server tạm tắt, lỗi mạng).
-const ACCESS_RECHECK_MS = Number(process.env.YJS_ACCESS_RECHECK_MS || 30000);
-const connectionRegistry = createConnectionRegistry();
+const persistence = createDocumentPersistence();
+const initializations = new Set();
+let shuttingDown = false;
 
 const getDocumentIdFromRoom = (roomName) => {
   const match = /^document:([a-f\d]{24})$/i.exec(roomName);
   return match?.[1] || null;
 };
 
-const sendSaveStatus = (socket, status) => {
-  if (socket.readyState !== WebSocket.OPEN) return;
-  socket.send(encodeSaveStatus(status), (error) => {
-    if (error) console.error('Failed to send save status:', error);
-  });
-};
-
-const persistence = createYjsPersistence({
-  onStatusChange: (documentId, status) => {
-    const room = docs.get(`document:${documentId}`);
-    room?.conns.forEach((_, socket) => sendSaveStatus(socket, status));
-  },
-});
-
-setContentInitializor(async (ydoc) => {
+setContentInitializor((ydoc) => {
   const documentId = getDocumentIdFromRoom(ydoc.name);
-  if (!documentId) {
-    throw new Error('Invalid Yjs room name');
-  }
-  await persistence.initialize(ydoc, documentId);
+  if (!documentId) throw new Error('Invalid Yjs room name');
+  const initialization = persistence.bind(documentId, ydoc);
+  initializations.add(initialization);
+  return initialization.finally(() => initializations.delete(initialization));
 });
 
 setPersistence({
   provider: null,
   bindState: () => {},
-  writeState: async (roomName, ydoc) => {
-    const documentId = getDocumentIdFromRoom(roomName);
-    if (documentId) await persistence.compact(documentId, ydoc);
-  },
+  // Keep this promise pending on storage failures. y-websocket must not destroy
+  // the last in-memory copy until the final snapshot has actually been saved.
+  writeState: (roomName) => persistence.close(getDocumentIdFromRoom(roomName)),
 });
 
 const server = http.createServer((request, response) => {
-  if (request.method === 'POST' && request.url === '/internal/access-changed') {
-    handleAccessChangedRequest(request, response, connectionRegistry);
-    return;
-  }
   response.writeHead(200, { 'Content-Type': 'text/plain' });
   response.end('Yjs WebSocket server is running');
 });
@@ -114,16 +92,19 @@ const authorizeConnection = async (request, roomName) => {
   }
 
   const identity = {
+    documentId,
     workspaceId: claims.workspaceId,
     userId: claims.sub,
-    documentId,
   };
-  // Use current membership, never trust a role from an older ticket.
-  const access = await checkDocumentAccess(identity);
-  return access ? { ...access, identity } : null;
+  const access = await getRealtimeAccess(identity);
+  return access.role ? { identity, role: access.role } : null;
 };
 
 server.on('upgrade', (request, socket, head) => {
+  if (shuttingDown) {
+    rejectUpgrade(socket, 503, 'Service Unavailable');
+    return;
+  }
   let roomName;
   try {
     roomName = decodeURIComponent(
@@ -136,6 +117,10 @@ server.on('upgrade', (request, socket, head) => {
 
   authorizeConnection(request, roomName)
     .then(async (authorized) => {
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
       if (!authorized) {
         rejectUpgrade(socket, 403, 'Forbidden');
         return;
@@ -145,28 +130,36 @@ server.on('upgrade', (request, socket, head) => {
       try {
         await ydoc.whenInitialized;
       } catch (error) {
-        docs.delete(roomName);
+        if (docs.get(roomName) === ydoc) docs.delete(roomName);
         ydoc.destroy();
         console.error(`Failed to initialize Yjs room ${roomName}:`, error);
         rejectUpgrade(socket, 500, 'Internal Server Error');
         return;
       }
 
+      if (socket.destroyed) return;
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
+      // Initialization may involve slow storage I/O; recheck before sending data.
+      const currentAccess = await getRealtimeAccess(authorized.identity);
+      if (shuttingDown) {
+        rejectUpgrade(socket, 503, 'Service Unavailable');
+        return;
+      }
+      if (!currentAccess.role || socket.destroyed) {
+        if (!socket.destroyed) rejectUpgrade(socket, 403, 'Forbidden');
+        return;
+      }
       webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
-        const access = setupDocumentConnection(webSocket, request, {
+        setupDocumentConnection(webSocket, request, {
           docName: roomName,
-          readOnly: authorized.readOnly,
+          readOnly: currentAccess.role === 'viewer',
+          role: currentAccess.role,
+          authorize: () => getRealtimeAccess(authorized.identity),
         });
-        const { identity } = authorized;
-        connectionRegistry.register(webSocket, identity, access);
-        // Quyền có thể đổi trong lúc phòng đang nạp, trước khi kết nối được
-        // đăng ký để nhận thông báo: kiểm tra lại một lần.
-        connectionRegistry.revalidate(identity).catch((error) => {
-          console.error('Failed to recheck new Yjs connection:', error);
-        });
-        if (persistence.getStatus(identity.documentId) === 'error') {
-          sendSaveStatus(webSocket, 'error');
-        }
+        persistence.sendStatus(getDocumentIdFromRoom(roomName), webSocket);
       });
     })
     .catch((error) => {
@@ -175,12 +168,37 @@ server.on('upgrade', (request, socket, head) => {
     });
 });
 
+const shutdown = async () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  server.close();
+  const deadline = setTimeout(() => {
+    console.error(
+      'Yjs shutdown timed out: some unconfirmed edits could not be saved'
+    );
+    process.exit(1);
+  }, 25000);
+  try {
+    await Promise.allSettled([...initializations]);
+    await Promise.all([...webSocketServer.clients].map(drainRealtimeMessages));
+    webSocketServer.clients.forEach((socket) => socket.terminate());
+    await persistence.closeAll();
+    docs.forEach((doc) => doc.destroy());
+    docs.clear();
+    await mongoose.disconnect();
+  } catch (error) {
+    console.error('Failed to flush documents on shutdown:', error);
+    process.exitCode = 1;
+  } finally {
+    clearTimeout(deadline);
+  }
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
 const start = async () => {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
     throw new Error('YJS_PORT must be a valid TCP port');
-  }
-  if (!Number.isFinite(ACCESS_RECHECK_MS) || ACCESS_RECHECK_MS < 1000) {
-    throw new Error('YJS_ACCESS_RECHECK_MS must be at least 1000');
   }
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI is not configured');
@@ -190,39 +208,10 @@ const start = async () => {
   }
 
   await mongoose.connect(process.env.MONGODB_URI);
-  setInterval(() => {
-    connectionRegistry.revalidate().catch((error) => {
-      console.error('Failed to recheck Yjs connections:', error);
-    });
-  }, ACCESS_RECHECK_MS).unref();
   server.listen(PORT, HOST, () => {
     console.log(`Yjs WebSocket server listening at ws://${HOST}:${PORT}`);
   });
 };
-
-// Đóng phòng gọn gàng để gộp và lưu nội dung trước khi tắt process.
-let shuttingDown = false;
-const shutdown = async (signal) => {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`${signal} received, saving open Yjs documents...`);
-  server.close();
-  // Đóng socket sẽ kích hoạt writeState (gộp + lưu) cho từng phòng.
-  const sockets = [...webSocketServer.clients];
-  const closed = sockets.map((socket) => once(socket, 'close'));
-  sockets.forEach((socket) => socket.terminate());
-  await Promise.all(closed);
-  await persistence.flush();
-  if (persistence.hasUnsaved()) {
-    console.error('Some Yjs documents could not be saved before shutdown');
-    process.exitCode = 1;
-  }
-  await mongoose.disconnect();
-  process.exit();
-};
-['SIGINT', 'SIGTERM'].forEach((signal) =>
-  process.once(signal, () => shutdown(signal))
-);
 
 start().catch((error) => {
   console.error('Failed to start Yjs WebSocket server:', error);

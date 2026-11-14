@@ -2,6 +2,22 @@ import { useEffect, useState } from 'react';
 import { useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
+import ToolbarIcon from './ToolbarIcon';
+
+const shortcuts = {
+  'Hoàn tác': 'Ctrl/⌘ + Z',
+  'Làm lại': 'Ctrl/⌘ + Shift + Z',
+  'In đậm': 'Ctrl/⌘ + B',
+  'In nghiêng': 'Ctrl/⌘ + I',
+  'Gạch chân': 'Ctrl/⌘ + U',
+  'Danh sách dấu đầu dòng': 'Ctrl/⌘ + Shift + 8',
+  'Danh sách đánh số': 'Ctrl/⌘ + Shift + 7',
+  'Liên kết': 'Ctrl/⌘ + K',
+  'Căn trái': 'Ctrl/⌘ + Shift + L',
+  'Căn giữa': 'Ctrl/⌘ + Shift + E',
+  'Căn phải': 'Ctrl/⌘ + Shift + R',
+  'Căn đều': 'Ctrl/⌘ + Shift + J',
+};
 
 const formatButtons = [
   { label: 'In đậm', command: 'toggleBold', mark: 'bold' },
@@ -62,6 +78,12 @@ export default function EditorToolbar({ editor, disabled }) {
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   useEffect(() => {
+    const openLink = () => setLinkOpen(true);
+    editor.view.dom.addEventListener('syncdoc:open-link', openLink);
+    return () =>
+      editor.view.dom.removeEventListener('syncdoc:open-link', openLink);
+  }, [editor]);
+  useEffect(() => {
     const manager = yUndoPluginKey.getState(editor.state)?.undoManager;
     if (!manager) return;
     // Yjs finishes updating these stacks after ProseMirror's transaction event.
@@ -94,12 +116,14 @@ export default function EditorToolbar({ editor, disabled }) {
       key={label}
       type="button"
       aria-pressed={active}
+      aria-label={label}
+      title={shortcuts[label] ? `${label} (${shortcuts[label]})` : label}
       className={active ? 'is-active' : ''}
       disabled={disabled || unavailable}
       onMouseDown={(event) => event.preventDefault()}
       onClick={action}
     >
-      {label}
+      <ToolbarIcon label={label} />
     </button>
   );
   const setBlock = (value) => {
