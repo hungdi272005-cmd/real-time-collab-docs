@@ -38,6 +38,18 @@ npm --prefix backend run dev:yjs
 
 Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.local`. Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
 
+## Bảo mật API
+
+| Biến môi trường       | Mặc định                                      | Ý nghĩa                                                                  |
+| --------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| `CORS_ORIGINS`        | `http://localhost:5173,http://127.0.0.1:5173` | Các origin frontend được gọi API từ trình duyệt, phân tách bằng dấu phẩy |
+| `LOGIN_RATE_LIMIT`    | `10`                                          | Số lần đăng nhập sai tối đa mỗi IP trong 15 phút                         |
+| `REGISTER_RATE_LIMIT` | `20`                                          | Số lần gọi đăng ký tối đa mỗi IP trong 1 giờ                             |
+
+Khi triển khai frontend ở domain khác, phải đặt `CORS_ORIGINS` trong `backend/.env`. Giới hạn tần suất được lưu trong bộ nhớ của tiến trình và tính theo IP; nếu chạy sau reverse proxy cần cấu hình `trust proxy` của Express để lấy đúng IP client.
+
+Response `500` chỉ trả `{ "message": "Lỗi server" }`; chi tiết lỗi được ghi vào log server.
+
 ## Quy ước quyền
 
 | Role     | Quyền chính                                          |
@@ -57,4 +69,5 @@ Frontend local cần `VITE_YJS_URL=ws://127.0.0.1:1234` trong `frontend/.env.loc
 | `403` | Không có quyền truy cập hoặc không đủ role |
 | `404` | Không tìm thấy tài nguyên                  |
 | `409` | Tài nguyên đã tồn tại                      |
+| `429` | Gọi đăng nhập/đăng ký quá nhiều lần        |
 | `500` | Lỗi server                                 |

@@ -1,6 +1,10 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { sendServerError } from '../utils/controllerError.js';
+
+// Chặn giá trị không phải chuỗi (vd. { "$ne": null }) trước khi đưa vào truy vấn MongoDB.
+const isText = (value) => typeof value === 'string' && value.length > 0;
 
 // [POST] /api/auth/register
 export const register = async (req, res) => {
@@ -8,7 +12,7 @@ export const register = async (req, res) => {
     const { name, email, password } = req.body;
 
     // --- 1. VALIDATION DỮ LIỆU ĐẦU VÀO ---
-    if (!name || !email || !password) {
+    if (![name, email, password].every(isText)) {
       return res.status(400).json({
         message: 'Vui lòng điền đầy đủ thông tin (name, email, password)',
       });
@@ -51,7 +55,7 @@ export const register = async (req, res) => {
 
     res.status(201).json({ message: 'Đăng ký tài khoản thành công!' });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi server', error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -59,6 +63,12 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    if (!isText(email) || !isText(password)) {
+      return res
+        .status(400)
+        .json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
+    }
 
     // 1. Tìm user theo email
     const user = await User.findOne({ email });
@@ -94,6 +104,6 @@ export const login = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi server', error: error.message });
+    sendServerError(res, error);
   }
 };
