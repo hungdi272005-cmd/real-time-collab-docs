@@ -14,6 +14,16 @@ export const normalizeLink = (value) => {
   }
 };
 
+export const TABLE_LIMITS = { rows: 50, cols: 10 };
+
+// Returns a whole number within 1..max, or null when the input is not one.
+export const parseTableSize = (value, max) => {
+  const input = String(value ?? '').trim();
+  if (!/^\d+$/.test(input)) return null;
+  const size = Number(input);
+  return size >= 1 && size <= max ? size : null;
+};
+
 export const countText = (text) => {
   const content = text.trim();
   return {

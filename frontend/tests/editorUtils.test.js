@@ -6,7 +6,16 @@ import {
   createDocumentStatsSelector,
   createPresenceUser,
   collectParticipants,
+  parseTableSize,
 } from '../src/pages/Editor/editorUtils.js';
+
+test('accepts table sizes only as whole numbers within the limit', () => {
+  assert.equal(parseTableSize('3', 10), 3);
+  assert.equal(parseTableSize(' 10 ', 10), 10);
+  assert.equal(parseTableSize(1, 10), 1);
+  for (const value of ['', '0', '11', '-2', '2.5', '1e1', 'abc', null])
+    assert.equal(parseTableSize(value, 10), null);
+});
 
 test('normalizes supported links and rejects executable or malformed URLs', () => {
   assert.equal(normalizeLink('example.com/docs'), 'https://example.com/docs');
