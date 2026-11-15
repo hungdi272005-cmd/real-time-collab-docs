@@ -54,6 +54,13 @@
   gap: 10px;
   font-size: 13px;
 }
+.workspace-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
 .workspace-content {
   padding-top: 30px;
 }

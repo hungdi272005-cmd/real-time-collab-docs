@@ -113,6 +113,93 @@
 .sync-editor-status.is-disconnected i {
   background: #f87171;
 }
+.sync-editor-status-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+.sync-editor-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+.sync-editor-save::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+.sync-editor-save.is-saved {
+  color: #4ade80;
+}
+.sync-editor-save.is-saving,
+.sync-editor-save.is-waiting {
+  color: #fbbf24;
+}
+.sync-editor-save.is-error,
+.sync-editor-save.is-offline {
+  color: #f87171;
+}
+.sync-editor-presence {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 34px;
+  margin: -12px 0 18px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+.sync-editor-avatars {
+  display: flex;
+  padding-left: 4px;
+}
+.sync-editor-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -5px;
+  border: 2px solid #0b1120;
+  border-radius: 50%;
+  background: var(--presence-color, #475569);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.sync-editor-avatar-more {
+  background: #334155;
+  font-size: 10px;
+}
+.sync-editor-paper-area .ProseMirror-yjs-cursor {
+  position: relative;
+  /* Keep remote carets inside the text flow without creating a word-wrap boundary. */
+  display: inline;
+  height: 1.2em;
+  margin: 0 -1px;
+  border-right: 1px solid;
+  border-left: 1px solid;
+  vertical-align: baseline;
+  pointer-events: none;
+}
+.sync-editor-paper-area .ProseMirror-yjs-cursor > div {
+  position: absolute;
+  top: -1.5em;
+  left: -1px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  user-select: none;
+}
 .sync-editor-readonly {
   display: flex;
   flex-wrap: wrap;
@@ -163,6 +250,11 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.sync-editor-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+}
 .sync-editor-toolbar option {
   background: #1e293b;
   color: #f8fafc;
@@ -186,15 +278,16 @@
   outline-offset: 1px;
 }
 .sync-editor-paper-area {
-  padding: 36px 24px;
+  padding: 24px 12px;
   overflow: auto;
   position: relative;
 }
 .sync-editor-paper-area .tiptap {
-  width: min(816px, 100%);
-  min-height: 1056px;
+  width: min(794px, 100%);
+  min-height: 1123px;
   margin: 0 auto;
-  padding: 80px 88px;
+  padding: var(--editor-padding-top) var(--editor-page-side)
+    var(--editor-padding-bottom);
   background: #fff;
   color: #1e293b;
   border-radius: 2px;
@@ -204,6 +297,21 @@
   font-family: Arial, sans-serif;
   font-size: 15px;
   overflow-wrap: anywhere;
+  --editor-page-height: 1123px;
+  --editor-padding-top: 80px;
+  --editor-padding-bottom: 80px;
+  --editor-page-side: 80px;
+  --editor-page-gap: 28px;
+}
+.sync-editor-page-break {
+  width: calc(100% + var(--editor-page-side) + var(--editor-page-side));
+  height: calc(
+    var(--editor-padding-bottom) + var(--editor-page-gap) +
+      var(--editor-padding-top)
+  );
+  margin-left: calc(0px - var(--editor-page-side));
+  background: var(--page-gap, #0b1120);
+  pointer-events: none;
 }
 .sync-editor-paper-area .tiptap * {
   font-family: inherit;
@@ -254,6 +362,64 @@
   border-radius: 6px;
   white-space: pre-wrap;
 }
+.sync-editor-paper-area .tiptap .tableWrapper {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+.sync-editor-paper-area .tiptap table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow: hidden;
+}
+.sync-editor-paper-area .tiptap th,
+.sync-editor-paper-area .tiptap td {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 1em;
+  padding: 6px 8px;
+  border: 1px solid var(--subtle, #94a3b8);
+  vertical-align: top;
+}
+.sync-editor-paper-area .tiptap th {
+  background: var(--surface-secondary, #f1f5f9);
+  color: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.sync-editor-paper-area .tiptap th > :last-child,
+.sync-editor-paper-area .tiptap td > :last-child {
+  margin-bottom: 0;
+}
+.sync-editor-paper-area .tiptap .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #3b82f633;
+  pointer-events: none;
+  content: '';
+}
+.sync-editor-paper-area .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: var(--accent, #3b82f6);
+  pointer-events: none;
+}
+.sync-editor-paper-area .tiptap.resize-cursor {
+  cursor: col-resize;
+}
+.wm-form label.sync-editor-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wm-form label.sync-editor-checkbox input {
+  width: auto;
+}
 .sync-editor-footer {
   display: flex;
   justify-content: flex-end;
@@ -284,9 +450,6 @@
   z-index: 2;
 }
 @media (max-width: 1000px) {
-  .sync-editor-paper-area .tiptap {
-    padding: 56px 40px;
-  }
   .sync-editor-content {
     padding: 26px 20px;
   }
@@ -297,10 +460,6 @@
   }
   .sync-editor-paper-area {
     padding: 16px 8px;
-  }
-  .sync-editor-paper-area .tiptap {
-    padding: 36px 22px;
-    min-height: 720px;
   }
   .sync-editor-user summary > span:not(.user-avatar-circle) {
     display: none;

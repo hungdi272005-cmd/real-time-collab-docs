@@ -1,0 +1,731 @@
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --app-bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-secondary: #f8f9fb;
+  --surface-hover: #f1f3f4;
+  --text: #202124;
+  --muted: #5f6368;
+  --subtle: #7b8188;
+  --border: #dadce0;
+  --accent: #1a73e8;
+  --accent-hover: #1765cc;
+  --accent-soft: #e8f0fe;
+  --accent-on: #ffffff;
+  --success: #188038;
+  --danger: #d93025;
+  --warning: #b06000;
+  --page-bg: #ffffff;
+  --page-foreground: #202124;
+  --page-gap: #e6e8eb;
+  --shadow: 0 1px 2px rgb(60 64 67 / 12%), 0 2px 6px rgb(60 64 67 / 8%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: #202124;
+  --surface: #292a2d;
+  --surface-secondary: #303134;
+  --surface-hover: #3c4043;
+  --text: #e8eaed;
+  --muted: #bdc1c6;
+  --subtle: #9aa0a6;
+  --border: #45474b;
+  --accent: #8ab4f8;
+  --accent-hover: #aecbfa;
+  --accent-soft: #303b4d;
+  --accent-on: #202124;
+  --success: #81c995;
+  --danger: #f28b82;
+  --warning: #fdd663;
+  --page-bg: #292a2d;
+  --page-foreground: #e8eaed;
+  --page-gap: #18191b;
+  --shadow: 0 1px 3px rgb(0 0 0 / 35%), 0 4px 16px rgb(0 0 0 / 22%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--text);
+  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid var(--app-bg);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.theme-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.auth-theme-control {
+  display: flex;
+  justify-content: flex-end;
+  width: min(100%, 480px);
+  margin-bottom: 20px;
+}
+
+/* Shared app chrome */
+.dashboard-layout,
+.workspace-page,
+.landing-wrapper,
+.auth-split-container {
+  background: var(--app-bg) !important;
+  color: var(--text) !important;
+}
+
+.dashboard-sidebar,
+.dashboard-topbar,
+.workspace-panel,
+.workspace-info-card,
+.workspace-shortcuts button,
+.workspace-create-document,
+.workspace-document-card,
+.document-card,
+.workspace-card,
+.empty-state-card,
+.modal-box,
+.profile-dropdown-menu,
+.wm-dialog,
+.wm-row,
+.sync-editor-frame,
+.sync-editor-message,
+.auth-form-box,
+.feature-card,
+.step-card,
+.mockup-window {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow);
+}
+
+.dashboard-sidebar {
+  border-right: 1px solid var(--border) !important;
+}
+
+.dashboard-main,
+.dashboard-content-area,
+.workspace-content {
+  background: var(--app-bg) !important;
+}
+
+.user-mini-card {
+  background: var(--surface-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+.sidebar-header,
+.sidebar-footer,
+.dashboard-topbar,
+.workspace-page-header,
+.landing-navbar {
+  border-color: var(--border) !important;
+}
+
+.dashboard-topbar {
+  color: var(--text);
+}
+
+.dashboard-content-area,
+.sync-editor-content {
+  color: var(--text);
+}
+
+.user-mini-card,
+.search-box,
+.workspace-search,
+.document-toolbar,
+.wm-document-row,
+.sync-editor-toolbar,
+.sync-editor-toolgroup,
+.sync-editor-user > div {
+  background: var(--surface-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+.user-name,
+.user-info-text,
+.workspace-title,
+.workspace-card,
+.workspace-heading h1,
+.workspace-panel-title h2,
+.workspace-info-card h3,
+.workspace-shortcuts button,
+.page-heading-row h1,
+.section-title-row h2,
+.welcome-text h1,
+.sync-editor-heading h1,
+.sync-editor-breadcrumb strong,
+.brand-hero-text h1,
+.hero-title,
+.section-header h2,
+.form-title,
+.wm-person strong,
+.wm-row,
+.document-card-main strong,
+.workspace-document-info strong {
+  color: var(--text) !important;
+}
+
+.dashboard-layout p,
+.workspace-page p,
+.workspace-panel p,
+.workspace-panel-title p,
+.workspace-info-card p,
+.workspace-info-card small,
+.workspace-card-bottom,
+.page-heading-row p,
+.welcome-text p,
+.workspace-search input,
+.search-box input,
+.dashboard-topbar,
+.sync-editor-heading p,
+.sync-editor-footer,
+.workspace-document-info small,
+.document-card-main small,
+.brand-hero-text p,
+.hero-desc,
+.section-header p,
+.form-subtitle,
+.wm-person span,
+.wm-person small {
+  color: var(--muted) !important;
+}
+
+.dashboard-layout a,
+.workspace-page a,
+.text-action-btn,
+.workspace-open-label,
+.document-open-label,
+.workspace-document-open,
+.workspace-back-link,
+.workspace-breadcrumb button,
+.sync-editor-back,
+.sync-editor-breadcrumb button,
+.landing-wrapper a:not(.btn),
+.workspace-tabs .selected {
+  color: var(--accent) !important;
+}
+
+.nav-item,
+.workspace-tab,
+.sidebar-logo,
+.workspace-logout,
+.workspace-breadcrumb button,
+.workspace-shortcuts button,
+.modal-close-btn {
+  color: var(--muted);
+}
+
+.nav-item:hover,
+.workspace-tab:hover,
+.workspace-shortcuts button:hover {
+  background: var(--surface-hover) !important;
+  color: var(--text) !important;
+}
+
+.nav-item.active,
+.create-workspace-btn,
+.btn-submit,
+.workspace-page-header > button,
+.workspace-create-document button,
+.btn.btn-primary {
+  background: var(--accent) !important;
+  color: var(--accent-on) !important;
+  border-color: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+.nav-item.active:hover,
+.create-workspace-btn:hover,
+.btn-submit:hover,
+.workspace-page-header > button:hover,
+.workspace-create-document button:hover,
+.btn.btn-primary:hover {
+  background: var(--accent-hover) !important;
+}
+
+.workspace-role-badge,
+.wm-role-owner,
+.wm-role-editor,
+.workspace-icon-box,
+.document-card-icon,
+.info-card-icon,
+.workspace-heading-icon {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+.workspace-empty-state,
+.workspace-empty-documents,
+.empty-state-card {
+  border-color: var(--border) !important;
+  background: var(--surface-secondary) !important;
+}
+
+.dashboard-layout input,
+.dashboard-layout select,
+.dashboard-layout textarea,
+.workspace-page input,
+.workspace-page select,
+.wm-form input,
+.wm-form select,
+.modal-body input {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+.workspace-page,
+.workspace-page-header,
+.workspace-create-document,
+.workspace-document-card,
+.workspace-empty-documents,
+.workspace-page-error {
+  color: var(--text);
+}
+
+.workspace-eyebrow,
+.workspace-shortcuts b {
+  color: var(--accent) !important;
+}
+
+.workspace-tabs {
+  border-color: var(--border) !important;
+}
+
+.welcome-banner {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow);
+}
+
+.wm-section,
+.workspace-role-badge,
+.wm-badge,
+.sync-editor-readonly {
+  color: var(--text) !important;
+}
+
+.wm-heading p,
+.wm-person small,
+.wm-person > span,
+.wm-row time {
+  color: var(--muted) !important;
+}
+
+.wm-role-viewer,
+.wm-role-editor,
+.wm-role-owner {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+.wm-avatar {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+.sync-editor-readonly,
+.sync-editor-loading {
+  background: var(--surface-secondary) !important;
+  color: var(--muted) !important;
+}
+
+/* Landing and authentication use the same quiet surfaces. */
+.landing-navbar,
+.hero-section,
+.features-section,
+.steps-section,
+.landing-footer,
+.auth-form-panel {
+  background: var(--app-bg) !important;
+  color: var(--text) !important;
+}
+
+.hero-badge,
+.feature-card,
+.step-card,
+.mockup-window,
+.chat-preview-box {
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  box-shadow: var(--shadow);
+}
+
+.highlight-text,
+.section-header h2,
+.feature-card h3,
+.step-card h3,
+.mockup-title,
+.mockup-body,
+.chat-preview-header {
+  color: var(--text) !important;
+}
+
+.auth-brand-panel {
+  display: none !important;
+}
+
+.auth-form-panel {
+  flex: 1 1 100% !important;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 24px !important;
+}
+
+.auth-form-box {
+  width: min(100%, 480px) !important;
+  padding: 36px !important;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow);
+}
+
+.mobile-brand-header {
+  display: flex !important;
+  margin: 0 auto 28px;
+}
+
+.auth-brand-panel p,
+.brand-footer-quote,
+.form-subtitle,
+.brand-feature-item {
+  color: var(--muted) !important;
+}
+
+.auth-form-box {
+  color: var(--text) !important;
+}
+
+.auth-form-box label,
+.form-title {
+  color: var(--text) !important;
+}
+
+.auth-form-box input {
+  color: var(--text) !important;
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+
+.auth-form-box .auth-alert.error {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
+}
+
+.auth-form-box .auth-alert.success {
+  border-color: color-mix(in srgb, var(--success) 40%, var(--border));
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  color: var(--success);
+}
+
+.hero-badge {
+  border-radius: 6px;
+  color: var(--muted) !important;
+}
+
+.hero-section {
+  padding-top: 72px;
+  padding-bottom: 72px;
+}
+
+.hero-title {
+  letter-spacing: -0.03em;
+}
+
+.hero-mockup-wrapper {
+  filter: grayscale(1);
+}
+
+.feature-card,
+.step-card {
+  border-radius: 10px !important;
+}
+
+/* Editor: neutral work surface, with the paper following the selected mode. */
+.sync-editor-paper-area {
+  background: var(--page-gap) !important;
+}
+
+.sync-editor-paper-area .tiptap {
+  background: var(--page-bg) !important;
+  color: var(--page-foreground) !important;
+  box-shadow: var(--shadow);
+}
+
+.sync-editor-paper-area .tiptap h1,
+.sync-editor-paper-area .tiptap h2,
+.sync-editor-paper-area .tiptap h3 {
+  color: var(--page-foreground) !important;
+}
+
+.sync-editor-paper-area .tiptap blockquote {
+  color: var(--muted) !important;
+  border-left-color: var(--accent) !important;
+}
+
+.sync-editor-paper-area .tiptap a {
+  color: var(--accent) !important;
+}
+
+.sync-editor-paper-area .tiptap hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.sync-editor-page-break {
+  background: var(--page-gap) !important;
+}
+
+.sync-editor-toolbar button,
+.sync-editor-toolbar select {
+  color: var(--muted) !important;
+}
+
+.sync-editor-toolbar button:hover:not(:disabled),
+.sync-editor-toolbar button.is-active {
+  background: var(--accent-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--accent) !important;
+}
+
+.sync-editor-toolbar option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sync-editor-paper-area .tiptap code,
+.sync-editor-paper-area .tiptap pre {
+  background: var(--surface-secondary);
+  color: var(--page-foreground);
+  border: 1px solid var(--border);
+}
+
+.sync-editor-presence,
+.sync-editor-status,
+.sync-editor-save {
+  color: var(--muted);
+}
+
+.sync-editor-save.is-saved {
+  color: var(--success);
+}
+
+.sync-editor-save.is-saving,
+.sync-editor-save.is-waiting {
+  color: var(--warning);
+}
+
+.sync-editor-save.is-error,
+.sync-editor-save.is-offline {
+  color: var(--danger);
+}
+
+.sync-editor-avatar {
+  border-color: var(--surface) !important;
+}
+
+.sync-editor-user > div {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+
+.sync-editor-user button {
+  color: var(--danger) !important;
+}
+
+.sync-editor-avatar-more {
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+
+.wm-button,
+.btn-outline,
+.btn-secondary,
+.btn-cancel {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+
+.wm-button:hover,
+.btn-outline:hover,
+.btn-secondary:hover,
+.btn-cancel:hover {
+  background: var(--surface-hover) !important;
+}
+
+.logo-text,
+.highlight-text,
+.hero-title .highlight-text {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--text) !important;
+}
+
+.logo-icon,
+.item-icon,
+.empty-state-icon,
+.workspace-heading-icon,
+.workspace-icon-box,
+.document-card-icon,
+.info-card-icon,
+.feature-icon,
+.hero-badge {
+  filter: grayscale(1);
+}
+
+.dashboard-sidebar .sidebar-logo,
+.workspace-sidebar-label {
+  color: var(--muted) !important;
+}
+
+.dashboard-sidebar .nav-item.active {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+.nav-item,
+.workspace-tab,
+.workspace-page button,
+.dashboard-layout button,
+.landing-wrapper .btn,
+.auth-form-box button {
+  border-radius: 7px;
+}
+
+.profile-trigger-btn,
+.workspace-top-user,
+.sync-editor-user summary {
+  color: var(--text) !important;
+}
+
+.profile-dropdown-menu,
+.wm-dialog,
+.modal-box,
+.sync-editor-user > div {
+  color: var(--text) !important;
+}
+
+.dashboard-layout input::placeholder,
+.workspace-page input::placeholder,
+.workspace-search input::placeholder,
+.search-box input::placeholder,
+.wm-form input::placeholder {
+  color: var(--subtle) !important;
+}
+
+.wm-primary,
+.wm-button.wm-primary {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-on) !important;
+}
+
+.wm-danger,
+.dropdown-item.logout {
+  color: var(--danger) !important;
+}
+
+.wm-error,
+.form-error,
+.workspace-page-error,
+.workspace-error {
+  color: var(--danger) !important;
+}
+
+.wm-success {
+  color: var(--success) !important;
+}
+
+@media (max-width: 700px) {
+  .sync-editor-content {
+    padding: 20px 12px;
+  }
+  .sync-editor-status-group {
+    justify-content: flex-start;
+  }
+  .auth-form-panel {
+    padding: 24px 16px !important;
+  }
+  .auth-form-box {
+    padding: 24px !important;
+  }
+  .workspace-info-grid,
+  .workspace-shortcuts {
+    grid-template-columns: 1fr !important;
+  }
+}

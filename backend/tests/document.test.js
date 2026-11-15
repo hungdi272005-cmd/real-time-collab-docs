@@ -194,7 +194,11 @@ describe('Document API', () => {
       .set('Authorization', `Bearer ${ownerToken}`);
 
     expect(ownerResponse.status).toBe(200);
-    expect(ownerResponse.body.expiresIn).toBe(60);
+    expect(ownerResponse.body).toMatchObject({
+      expiresIn: 60,
+      role: 'owner',
+      isEditable: true,
+    });
     expect(
       jwt.verify(ownerResponse.body.ticket, process.env.JWT_SECRET, {
         audience: 'yjs-websocket',
@@ -226,6 +230,7 @@ describe('Document API', () => {
       .set('Authorization', `Bearer ${viewerToken}`);
 
     expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ role: 'viewer', isEditable: false });
     expect(
       jwt.verify(response.body.ticket, process.env.JWT_SECRET, {
         audience: 'yjs-websocket',

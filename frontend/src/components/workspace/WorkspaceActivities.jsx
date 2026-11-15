@@ -4,6 +4,8 @@ import './WorkspaceManagement.css';
 
 const actions = {
   CREATED_WORKSPACE: 'đã tạo workspace',
+  RENAMED_WORKSPACE: 'đã đổi tên workspace',
+  DELETED_WORKSPACE: 'đã xóa workspace',
   CREATED_DOCUMENT: 'đã tạo tài liệu',
   RENAMED_DOCUMENT: 'đã đổi tên tài liệu',
   DELETED_DOCUMENT: 'đã xóa tài liệu',

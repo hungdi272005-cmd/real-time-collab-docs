@@ -81,7 +81,13 @@ export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
     }
   );
 
-  return { ticket, expiresIn: 60 };
+  // Trả kèm role lúc cấp vé; Yjs server vẫn tự kiểm tra lại quyền trong DB.
+  return {
+    ticket,
+    expiresIn: 60,
+    role,
+    isEditable: ['owner', 'editor'].includes(role),
+  };
 };
 
 export const createDocument = async (workspaceId, userId, rawTitle) => {

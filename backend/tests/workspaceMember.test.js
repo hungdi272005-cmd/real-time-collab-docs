@@ -118,6 +118,66 @@ describe('Workspace member API', () => {
     expect(response.body.member.role).toBe('viewer');
   });
 
+  test('owner can invite a registered user by email', async () => {
+    const response = await request(app)
+      .post(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberCredentials.email });
+
+    expect(response.status).toBe(201);
+    expect(response.body.member).toMatchObject({
+      userId: member._id.toString(),
+      email: memberCredentials.email,
+      role: 'viewer',
+    });
+  });
+
+  test('invite by email ignores letter case and surrounding spaces', async () => {
+    const response = await request(app)
+      .post(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: `  ${memberCredentials.email.toUpperCase()} ` });
+
+    expect(response.status).toBe(201);
+    expect(response.body.member.userId).toBe(member._id.toString());
+  });
+
+  test('invite by email reports unknown, malformed and duplicate emails', async () => {
+    const invite = (body) =>
+      request(app)
+        .post(`/api/workspaces/${workspaceId}/members`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send(body);
+
+    expect((await invite({ email: 'nobody@example.com' })).status).toBe(404);
+    expect((await invite({ email: 'not-an-email' })).status).toBe(400);
+    expect((await invite({ email: { $ne: null } })).status).toBe(400);
+    expect((await invite({})).status).toBe(400);
+    expect((await invite({ email: ownerCredentials.email })).status).toBe(409);
+    expect(await WorkspaceMember.countDocuments({ workspaceId })).toBe(1);
+  });
+
+  test('removed member can be re-invited by email', async () => {
+    await WorkspaceMember.create({
+      workspaceId,
+      userId: member._id,
+      role: 'editor',
+      isActive: false,
+      removedAt: new Date(),
+    });
+
+    const response = await request(app)
+      .post(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberCredentials.email });
+
+    expect(response.status).toBe(200);
+    expect(response.body.member).toMatchObject({
+      role: 'viewer',
+      isActive: true,
+    });
+  });
+
   test('viewer cannot invite another user', async () => {
     await WorkspaceMember.create({
       workspaceId,

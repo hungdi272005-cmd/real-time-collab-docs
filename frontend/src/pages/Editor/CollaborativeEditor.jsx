@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -9,17 +10,34 @@ import { documentApi } from '../../api/documentApi';
 import { workspaceApi } from '../../api/workspaceApi';
 import EditorShell from './EditorShell';
 import EditorToolbar from './EditorToolbar';
-import { Underline, Link, TextAlign } from './editorExtensions';
-import { normalizeLink } from './editorUtils';
+import {
+  Underline,
+  Link,
+  TextAlign,
+  CollaborationPresence,
+  tableExtensions,
+} from './editorExtensions';
+import {
+  collectParticipants,
+  createPresenceUser,
+  normalizeLink,
+} from './editorUtils';
 import EditorFooter from './EditorFooter';
+import { Pagination } from './Pagination';
+import { EditorShortcuts } from './editorShortcuts';
+import { createPersistenceTracker } from './documentPersistence';
+import { createRealtimeConnection } from './realtimeConnection';
+import CommentPanel from './CommentPanel';
+import { CommentHighlights } from './commentAnchors';
 
 const ConnectedEditor = ({
   documentInfo,
   ydoc,
   provider,
-  workspaceName,
   workspaceId,
   onReconnect,
+  persistenceTracker,
+  realtimeState,
 }) => {
   const navigate = useNavigate();
   const [connectionStatus, setConnectionStatus] = useState(
@@ -27,6 +45,20 @@ const ConnectedEditor = ({
   );
   const [synced, setSynced] = useState(provider.synced);
   const [hasSynced, setHasSynced] = useState(provider.synced);
+  const [presence, setPresence] = useState([]);
+  const saveState = useSyncExternalStore(
+    persistenceTracker.subscribe,
+    persistenceTracker.getSnapshot
+  );
+
+  useEffect(() => {
+    const updatePresence = () =>
+      setPresence(collectParticipants(provider.awareness.getStates()));
+    provider.awareness.on('change', updatePresence);
+    updatePresence();
+    return () => provider.awareness.off('change', updatePresence);
+  }, [provider]);
+
   const editor = useEditor({
     shouldRerenderOnTransaction: false,
     extensions: [
@@ -34,7 +66,12 @@ const ConnectedEditor = ({
       Underline,
       Link,
       TextAlign,
+      ...tableExtensions,
+      Pagination,
+      EditorShortcuts,
+      CommentHighlights,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),
+      CollaborationPresence.configure({ awareness: provider.awareness }),
     ],
     editable: Boolean(documentInfo.isEditable && provider.synced),
     editorProps: {
@@ -70,81 +107,188 @@ const ConnectedEditor = ({
     };
   }, [provider]);
   const canEdit = Boolean(
-    documentInfo.isEditable && synced && connectionStatus === 'connected'
+    documentInfo.isEditable &&
+    synced &&
+    connectionStatus === 'connected' &&
+    realtimeState.phase === 'connected'
   );
   useEffect(() => {
     if (editor && editor.isEditable !== canEdit) editor.setEditable(canEdit);
   }, [editor, canEdit]);
-  const status =
+  const connectionLabel =
     connectionStatus === 'disconnected'
-      ? 'Mất kết nối'
-      : !synced
-        ? 'Đang đồng bộ tài liệu...'
-        : 'Đã kết nối trực tiếp';
+      ? 'Cộng tác: Mất kết nối'
+      : connectionStatus === 'connecting'
+        ? 'Cộng tác: Đang kết nối'
+        : !synced
+          ? 'Cộng tác: Đang đồng bộ'
+          : 'Cộng tác: Đã kết nối';
+  const saveLabels = {
+    waiting: 'Lưu: Chờ xác nhận',
+    saving: 'Lưu: Đang lưu',
+    saved: 'Đã lưu',
+    offline: 'Lưu: Chưa xác nhận',
+    error: 'Lỗi lưu',
+    unverified: 'Lưu: Chưa xác minh',
+  };
   return (
     <>
-      <button
-        className="sync-editor-back"
-        onClick={() =>
-          navigate('/dashboard', { state: { page: 'documents', workspaceId } })
-        }
-      >
-        ← Tất cả tài liệu
-      </button>
       <div className="sync-editor-heading">
-        <div>
+        <div className="sync-editor-title-block">
+          <button
+            className="sync-editor-back"
+            type="button"
+            aria-label="Quay lại danh sách tài liệu"
+            title="Quay lại danh sách tài liệu"
+            onClick={() =>
+              navigate('/dashboard', {
+                state: { page: 'documents', workspaceId },
+              })
+            }
+          >
+            ←
+          </button>
           <h1>{documentInfo.document.title}</h1>
-          <p>{workspaceName || 'Workspace'}</p>
         </div>
-        <div
-          className={`sync-editor-status is-${connectionStatus}`}
-          role="status"
-        >
-          <i aria-hidden="true" />
-          {status}
-          {connectionStatus === 'disconnected' && (
-            <button className="wm-button" onClick={onReconnect}>
-              Kết nối lại
-            </button>
-          )}
+        <div className="sync-editor-heading-tools">
+          <button
+            className="wm-button"
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() =>
+              document
+                .querySelector('.comment-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          >
+            Bình luận
+          </button>
+          <div className="sync-editor-status-group">
+            <div
+              className={`sync-editor-status is-${connectionStatus}`}
+              role="status"
+              title="Trạng thái này cho biết kênh cộng tác thời gian thực có hoạt động hay không; nó không xác nhận nội dung đã được lưu vào cơ sở dữ liệu."
+            >
+              <i aria-hidden="true" />
+              {realtimeState.phase === 'connected'
+                ? connectionLabel
+                : realtimeState.phase === 'syncing'
+                  ? 'Cộng tác: Đang đồng bộ'
+                  : realtimeState.phase === 'connecting'
+                    ? 'Cộng tác: Đang kết nối'
+                    : 'Cộng tác: Mất kết nối'}
+              {['retrying', 'offline', 'blocked'].includes(
+                realtimeState.phase
+              ) && (
+                <button className="wm-button" onClick={onReconnect}>
+                  Kết nối lại
+                </button>
+              )}
+            </div>
+            {documentInfo.isEditable && (
+              <span
+                className={`sync-editor-save is-${saveState}`}
+                role="status"
+                title={
+                  saveState === 'saved'
+                    ? 'Máy chủ đã xác nhận lưu toàn bộ nội dung hiện tại.'
+                    : saveState === 'error'
+                      ? 'Máy chủ báo lỗi khi ghi dữ liệu; nội dung hiện tại chưa được xác nhận lưu.'
+                      : saveState === 'offline'
+                        ? 'Chưa có xác nhận lưu cho nội dung hiện tại.'
+                        : 'Trạng thái lưu chỉ chuyển sang Đã lưu sau khi máy chủ xác nhận nội dung hiện tại.'
+                }
+              >
+                {saveLabels[saveState]}
+              </span>
+            )}
+          </div>
+          <div
+            className="sync-editor-presence"
+            aria-label="Người trong tài liệu"
+          >
+            <span>{presence.length} người</span>
+            <div className="sync-editor-avatars">
+              {presence.slice(0, 6).map((person) => (
+                <span
+                  className="sync-editor-avatar"
+                  key={person.clientId}
+                  title={person.name}
+                  style={{ '--presence-color': person.color }}
+                >
+                  {person.name.charAt(0).toUpperCase()}
+                </span>
+              ))}
+              {presence.length > 6 && (
+                <span className="sync-editor-avatar sync-editor-avatar-more">
+                  +{presence.length - 6}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
+      {realtimeState.message && (
+        <div className="sync-editor-readonly" role="status">
+          {realtimeState.message} Nội dung đang mở được giữ nguyên; tạm khóa
+          chỉnh sửa cho đến khi kết nối và quyền được xác nhận lại.
+        </div>
+      )}
       {!documentInfo.isEditable && (
         <div className="sync-editor-readonly" role="status">
           <strong>Chế độ chỉ xem.</strong> Bạn có thể đọc và sao chép nội dung;
           chỉ chủ nhóm và biên tập viên được chỉnh sửa.
         </div>
       )}
-      <div className="sync-editor-frame">
-        {documentInfo.isEditable && editor && (
-          <EditorToolbar editor={editor} disabled={!canEdit} />
-        )}
-        <div className="sync-editor-paper-area">
-          {!hasSynced && (
-            <div className="sync-editor-loading" role="status">
-              Đang tải nội dung tài liệu...
+      <div className="sync-editor-workspace">
+        <div className="sync-editor-document-column">
+          <div className="sync-editor-frame">
+            {documentInfo.isEditable && editor && (
+              <EditorToolbar editor={editor} disabled={!canEdit} />
+            )}
+            <div className="sync-editor-paper-area">
+              {!hasSynced && (
+                <div className="sync-editor-loading" role="status">
+                  Đang tải nội dung tài liệu...
+                </div>
+              )}
+              {editor ? (
+                <EditorContent editor={editor} />
+              ) : (
+                <p>Đang khởi tạo trình soạn thảo...</p>
+              )}
             </div>
-          )}
-          {editor ? (
-            <EditorContent editor={editor} />
-          ) : (
-            <p>Đang khởi tạo trình soạn thảo...</p>
+          </div>
+          {editor && (
+            <EditorFooter
+              editor={editor}
+              isEditable={documentInfo.isEditable}
+            />
           )}
         </div>
+        {editor && (
+          <CommentPanel
+            editor={editor}
+            workspaceId={workspaceId}
+            documentId={documentInfo.document._id}
+            role={documentInfo.role}
+            connected={realtimeState.phase === 'connected'}
+          />
+        )}
       </div>
-      {editor && (
-        <EditorFooter editor={editor} isEditable={documentInfo.isEditable} />
-      )}
     </>
   );
 };
 
 const CollaborativeEditor = () => {
   const { workspaceId, documentId } = useParams();
-  const [retryKey, setRetryKey] = useState(0);
   const [connection, setConnection] = useState(null);
-  const [error, setError] = useState('');
+  const [realtimeState, setRealtimeState] = useState({
+    phase: 'connecting',
+    message: '',
+  });
   const [workspaceName, setWorkspaceName] = useState('Workspace');
+  const { user } = useAuth();
 
   // The workspace label must not delay document loading or refetch on reconnect.
   useEffect(() => {
@@ -164,89 +308,85 @@ const CollaborativeEditor = () => {
   }, [workspaceId]);
 
   useEffect(() => {
-    let disposed = false;
-    const controller = new AbortController();
-    let ydoc;
-    let provider;
-    setConnection(null);
-    setError('');
-
-    const connect = async () => {
-      try {
+    const ydoc = new Y.Doc();
+    const provider = new WebsocketProvider(
+      import.meta.env.VITE_YJS_URL || 'ws://127.0.0.1:1234',
+      `document:${documentId}`,
+      ydoc,
+      { disableBc: true, connect: false }
+    );
+    const persistenceTracker = createPersistenceTracker(provider, ydoc);
+    const manager = createRealtimeConnection({
+      provider,
+      authorize: async (signal) => {
         const [documentResponse, ticketResponse] = await Promise.all([
           documentApi.getDocument(workspaceId, documentId, {
-            signal: controller.signal,
+            signal,
           }),
           documentApi.getYjsTicket(workspaceId, documentId, {
-            signal: controller.signal,
+            signal,
           }),
         ]);
 
-        if (disposed) {
-          return;
-        }
-
-        ydoc = new Y.Doc();
-        provider = new WebsocketProvider(
-          import.meta.env.VITE_YJS_URL || 'ws://127.0.0.1:1234',
-          `document:${documentId}`,
-          ydoc,
-          {
-            params: { ticket: ticketResponse.data.ticket },
-            // Route all document changes through the server's role checks.
-            disableBc: true,
-          }
-        );
-
-        setConnection({
+        return {
+          ticket: ticketResponse.data.ticket,
           documentInfo: documentResponse.data,
-          ydoc,
-          provider,
-        });
-      } catch (requestError) {
-        if (!disposed) {
-          setError(
-            requestError.response?.data?.message ||
-              'Không thể tải tài liệu hoặc tạo kết nối cộng tác.'
-          );
-        }
-      }
-    };
+        };
+      },
+      onAccess: (documentInfo) =>
+        setConnection((current) =>
+          current?.provider === provider
+            ? { ...current, documentInfo }
+            : current
+        ),
+    });
+    provider.awareness.setLocalStateField('user', createPresenceUser(user));
 
-    connect();
+    setConnection({
+      manager,
+      persistenceTracker,
+      documentInfo: null,
+      ydoc,
+      provider,
+    });
+    const unsubscribe = manager.subscribe(() =>
+      setRealtimeState(manager.getSnapshot())
+    );
+    manager.start();
 
     return () => {
-      disposed = true;
-      controller.abort();
-      provider?.destroy();
-      ydoc?.destroy();
+      unsubscribe();
+      manager.destroy();
+      persistenceTracker.destroy();
+      provider.destroy();
+      ydoc.destroy();
     };
-  }, [workspaceId, documentId, retryKey]);
+  }, [workspaceId, documentId, user]);
 
   return (
     <EditorShell workspaceId={workspaceId} workspaceName={workspaceName}>
-      {error ? (
-        <div className="sync-editor-message" role="alert">
-          <p>{error}</p>
-          <button
-            className="wm-button wm-primary"
-            onClick={() => setRetryKey((value) => value + 1)}
-          >
-            Thử lại
-          </button>
-        </div>
-      ) : !connection ? (
+      {!connection?.documentInfo ? (
         <div className="sync-editor-message" role="status">
-          Đang mở tài liệu...
+          <p>{realtimeState.message || 'Đang mở tài liệu...'}</p>
+          {['retrying', 'offline', 'blocked'].includes(realtimeState.phase) && (
+            <button
+              className="wm-button wm-primary"
+              onClick={() => connection?.manager.reconnect()}
+            >
+              Thử lại
+            </button>
+          )}
         </div>
       ) : (
         <ConnectedEditor
+          key={documentId}
+          realtimeState={realtimeState}
+          persistenceTracker={connection.persistenceTracker}
           documentInfo={connection.documentInfo}
           ydoc={connection.ydoc}
           provider={connection.provider}
-          workspaceName={workspaceName}
           workspaceId={workspaceId}
-          onReconnect={() => setRetryKey((value) => value + 1)}
+          onReconnect={connection.manager.reconnect}
         />
       )}
     </EditorShell>

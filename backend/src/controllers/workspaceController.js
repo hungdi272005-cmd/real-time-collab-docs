@@ -2,6 +2,8 @@ import {
   getWorkspaceActivities as getActivities,
   getUserWorkspaces as getWorkspaces,
   createWorkspace as createWorkspaceService,
+  updateWorkspace as updateWorkspaceService,
+  deleteWorkspace as deleteWorkspaceService,
 } from '../services/workspaceService.js';
 import {
   getMembers,
@@ -10,6 +12,34 @@ import {
   updateMemberRole,
 } from '../services/workspaceMemberService.js';
 import { sendControllerError } from '../utils/controllerError.js';
+
+export const updateWorkspace = async (req, res) => {
+  try {
+    return res.json({
+      message: 'Đổi tên Workspace thành công',
+      workspace: await updateWorkspaceService(
+        req.params.workspaceId,
+        req.user.id,
+        req.body.name
+      ),
+    });
+  } catch (error) {
+    return sendControllerError(res, error);
+  }
+};
+export const deleteWorkspace = async (req, res) => {
+  try {
+    return res.json({
+      message: 'Xóa Workspace thành công',
+      workspace: await deleteWorkspaceService(
+        req.params.workspaceId,
+        req.user.id
+      ),
+    });
+  } catch (error) {
+    return sendControllerError(res, error);
+  }
+};
 
 // [POST] /api/workspaces - Tạo nhóm làm việc mới
 export const createWorkspace = async (req, res) => {
@@ -68,7 +98,7 @@ export const inviteWorkspaceMember = async (req, res) => {
   try {
     const result = await inviteMember(
       req.params.workspaceId,
-      req.body.userId,
+      { email: req.body.email, userId: req.body.userId },
       req.user.id
     );
 
