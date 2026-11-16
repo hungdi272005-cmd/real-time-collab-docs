@@ -4,6 +4,7 @@ import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
 import EditorTableDialog from './EditorTableDialog';
 import ToolbarIcon from './ToolbarIcon';
+import { exportDocument } from './documentExport';
 
 const shortcuts = {
   'Hoàn tác': 'Ctrl/⌘ + Z',
@@ -110,11 +111,19 @@ const selectToolbarState = ({ editor }) => {
         ? `h${heading}`
         : 'p',
     alignment,
+    textColor: editor.getAttributes('textColor').color || '#1e293b',
+    highlightColor: editor.getAttributes('textHighlight').color || '#fff2a8',
+    fontSize: Number.parseInt(
+      editor.getAttributes('fontSize').size || '15px',
+      10
+    ),
+    fontFamily: editor.getAttributes('fontFamily').family || 'Arial',
   };
 };
 
-export default function EditorToolbar({ editor, disabled }) {
+export default function EditorToolbar({ editor, disabled, documentTitle }) {
   const [linkOpen, setLinkOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState('pdf');
   const [tableOpen, setTableOpen] = useState(false);
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
@@ -239,6 +248,67 @@ export default function EditorToolbar({ editor, disabled }) {
             run((chain) => chain.unsetAllMarks().clearNodes())
           )}
         </div>
+        <div className="sync-editor-toolgroup" aria-label="Phông và cỡ chữ">
+          <select
+            aria-label="Phông chữ"
+            value={state.fontFamily}
+            disabled={disabled}
+            onChange={(event) =>
+              editor.chain().focus().setFontFamily(event.target.value).run()
+            }
+          >
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Courier New">Courier New</option>
+          </select>
+          <select
+            aria-label="Cỡ chữ"
+            value={state.fontSize}
+            disabled={disabled}
+            onChange={(event) =>
+              editor.chain().focus().setFontSize(event.target.value).run()
+            }
+          >
+            {[10, 12, 14, 15, 16, 18, 24, 32, 48].map((size) => (
+              <option key={size} value={size}>
+                {size} px
+              </option>
+            ))}
+          </select>
+          <label className="sync-editor-color-control" title="Màu chữ">
+            <span aria-hidden="true">A</span>
+            <input
+              aria-label="Màu chữ"
+              type="color"
+              value={state.textColor}
+              disabled={disabled}
+              onChange={(event) =>
+                editor.chain().focus().setTextColor(event.target.value).run()
+              }
+            />
+          </label>
+          <label
+            className="sync-editor-color-control is-highlight"
+            title="Màu tô sáng"
+          >
+            <span aria-hidden="true">▰</span>
+            <input
+              aria-label="Màu tô sáng"
+              type="color"
+              value={state.highlightColor}
+              disabled={disabled}
+              onChange={(event) =>
+                editor
+                  .chain()
+                  .focus()
+                  .setTextHighlight(event.target.value)
+                  .run()
+              }
+            />
+          </label>
+        </div>
         <div className="sync-editor-toolgroup">
           {listButtons.map(({ label, command, mark }) =>
             button(
@@ -257,6 +327,24 @@ export default function EditorToolbar({ editor, disabled }) {
               state.alignment === alignment
             )
           )}
+        </div>
+        <div className="sync-editor-toolgroup sync-editor-export-group">
+          <select
+            aria-label="Định dạng xuất tài liệu"
+            value={exportFormat}
+            onChange={(event) => setExportFormat(event.target.value)}
+          >
+            <option value="pdf">PDF</option>
+            <option value="md">Markdown</option>
+            <option value="txt">TXT</option>
+          </select>
+          <button
+            type="button"
+            className="sync-editor-export-button"
+            onClick={() => exportDocument(editor, documentTitle, exportFormat)}
+          >
+            Xuất {exportFormat.toUpperCase()}
+          </button>
         </div>
         <div className="sync-editor-toolgroup">
           {/* A table inside a table cell cannot be resized or paginated sanely. */}

@@ -100,6 +100,170 @@ export const Underline = Mark.create({
   },
 });
 
+const safeColor = (value) =>
+  typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : null;
+
+export const TextColor = Mark.create({
+  name: 'textColor',
+  addAttributes: () => ({
+    color: {
+      default: null,
+      parseHTML: (element) => safeColor(element.style.color),
+      renderHTML: ({ color }) =>
+        safeColor(color) ? { style: `color: ${color}` } : {},
+    },
+  }),
+  parseHTML: () => [{ tag: 'span[style*="color"]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'span',
+    mergeAttributes(HTMLAttributes),
+    0,
+  ],
+  addCommands() {
+    return {
+      setTextColor:
+        (color) =>
+        ({ commands }) =>
+          safeColor(color) && commands.setMark(this.name, { color }),
+      unsetTextColor:
+        () =>
+        ({ commands }) =>
+          commands.unsetMark(this.name, { extendEmptyMarkRange: true }),
+    };
+  },
+});
+
+export const FontSize = Mark.create({
+  name: 'fontSize',
+  addAttributes: () => ({
+    size: {
+      default: null,
+      parseHTML: (element) => {
+        const match = element.style.fontSize.match(/^(\d+(?:\.\d+)?)px$/);
+        return match && Number(match[1]) >= 8 && Number(match[1]) <= 72
+          ? `${Number(match[1])}px`
+          : null;
+      },
+      renderHTML: ({ size }) => ({ style: `font-size: ${size || '15px'}` }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'span[style*="font-size"]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'span',
+    mergeAttributes(HTMLAttributes),
+    0,
+  ],
+  addCommands() {
+    return {
+      setFontSize:
+        (size) =>
+        ({ commands }) => {
+          const value = Number.parseInt(size, 10);
+          return value >= 8 && value <= 72
+            ? commands.setMark(this.name, { size: `${value}px` })
+            : false;
+        },
+      unsetFontSize:
+        () =>
+        ({ commands }) =>
+          commands.unsetMark(this.name, { extendEmptyMarkRange: true }),
+    };
+  },
+});
+
+const fontFamilies = [
+  'Arial',
+  'Georgia',
+  'Times New Roman',
+  'Verdana',
+  'Courier New',
+];
+const safeFontFamily = (value) =>
+  fontFamilies.find(
+    (family) =>
+      family.toLowerCase() ===
+      `${value || ''}`
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase()
+  ) || null;
+
+export const FontFamily = Mark.create({
+  name: 'fontFamily',
+  addAttributes: () => ({
+    family: {
+      default: null,
+      parseHTML: (element) => safeFontFamily(element.style.fontFamily),
+      renderHTML: ({ family }) => {
+        const safeFamily = safeFontFamily(family);
+        return safeFamily ? { style: `font-family: "${safeFamily}"` } : {};
+      },
+    },
+  }),
+  parseHTML: () => [{ tag: 'span[style*="font-family"]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'span',
+    mergeAttributes(HTMLAttributes),
+    0,
+  ],
+  addCommands() {
+    return {
+      setFontFamily:
+        (family) =>
+        ({ commands }) => {
+          const safeFamily = safeFontFamily(family);
+          return safeFamily
+            ? commands.setMark(this.name, { family: safeFamily })
+            : false;
+        },
+      unsetFontFamily:
+        () =>
+        ({ commands }) =>
+          commands.unsetMark(this.name, { extendEmptyMarkRange: true }),
+    };
+  },
+});
+
+export const TextHighlight = Mark.create({
+  name: 'textHighlight',
+  addAttributes: () => ({
+    color: {
+      default: '#fff2a8',
+      parseHTML: (element) =>
+        safeColor(element.getAttribute('data-color')) ||
+        safeColor(element.style.backgroundColor) ||
+        '#fff2a8',
+      renderHTML: ({ color }) => ({
+        'data-color': safeColor(color) || '#fff2a8',
+        style: `background-color: ${safeColor(color) || '#fff2a8'}`,
+      }),
+    },
+  }),
+  parseHTML: () => [
+    { tag: 'mark' },
+    { tag: 'span[style*="background-color"]' },
+  ],
+  renderHTML: ({ HTMLAttributes }) => [
+    'mark',
+    mergeAttributes(HTMLAttributes),
+    0,
+  ],
+  addCommands() {
+    return {
+      setTextHighlight:
+        (color) =>
+        ({ commands }) =>
+          commands.setMark(this.name, { color: safeColor(color) || '#fff2a8' }),
+      unsetTextHighlight:
+        () =>
+        ({ commands }) =>
+          commands.unsetMark(this.name, { extendEmptyMarkRange: true }),
+    };
+  },
+});
+
 // Attribute names match the link mark in the server's persistence schema.
 export const Link = Mark.create({
   name: 'link',

@@ -15,6 +15,10 @@ import {
   Link,
   TextAlign,
   CollaborationPresence,
+  TextColor,
+  FontSize,
+  TextHighlight,
+  FontFamily,
   tableExtensions,
 } from './editorExtensions';
 import {
@@ -66,6 +70,10 @@ const ConnectedEditor = ({
       Underline,
       Link,
       TextAlign,
+      TextColor,
+      FontSize,
+      TextHighlight,
+      FontFamily,
       ...tableExtensions,
       Pagination,
       EditorShortcuts,
@@ -243,8 +251,12 @@ const ConnectedEditor = ({
       <div className="sync-editor-workspace">
         <div className="sync-editor-document-column">
           <div className="sync-editor-frame">
-            {documentInfo.isEditable && editor && (
-              <EditorToolbar editor={editor} disabled={!canEdit} />
+            {editor && (
+              <EditorToolbar
+                editor={editor}
+                disabled={!canEdit}
+                documentTitle={documentInfo.document.title}
+              />
             )}
             <div className="sync-editor-paper-area">
               {!hasSynced && (
