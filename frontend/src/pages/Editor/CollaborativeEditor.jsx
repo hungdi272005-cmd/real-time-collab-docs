@@ -18,6 +18,7 @@ import {
   TextColor,
   FontSize,
   TextHighlight,
+  FontFamily,
 } from './editorExtensions';
 import { normalizeLink } from './editorUtils';
 import EditorFooter from './EditorFooter';
@@ -129,6 +130,7 @@ const ConnectedEditor = ({
       TextColor,
       FontSize,
       TextHighlight,
+      FontFamily,
       Pagination,
       EditorShortcuts,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),

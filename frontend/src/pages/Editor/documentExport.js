@@ -1,9 +1,3 @@
-const escapeHtml = (value) =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-
 const renderInline = (node) => {
   if (node.type !== 'text') {
     if (node.type === 'hardBreak') return '  \n';
@@ -23,6 +17,8 @@ const renderInline = (node) => {
       value = `<span style="color:${mark.attrs?.color}">${value}</span>`;
     else if (mark.type === 'fontSize')
       value = `<span style="font-size:${mark.attrs?.size}">${value}</span>`;
+    else if (mark.type === 'fontFamily')
+      value = `<span style="font-family:&quot;${mark.attrs?.family}&quot;">${value}</span>`;
     else if (mark.type === 'textHighlight')
       value = `<mark style="background-color:${mark.attrs?.color}">${value}</mark>`;
   }
@@ -101,7 +97,7 @@ const downloadText = (text, filename, type) => {
   URL.revokeObjectURL(url);
 };
 
-export const exportDocument = (editor, title, format) => {
+export const exportDocument = async (editor, title, format) => {
   const filename = safeFilename(title);
   if (format === 'txt') {
     downloadText(
@@ -121,29 +117,44 @@ export const exportDocument = (editor, title, format) => {
   }
   if (format !== 'pdf') return;
 
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    window.alert(
-      'Trình duyệt đã chặn cửa sổ in. Hãy cho phép cửa sổ bật lên rồi thử lại.'
-    );
-    return;
-  }
+  const { default: html2pdf } = await import('html2pdf.js');
+
   const content = editor.view.dom.cloneNode(true);
   content
     .querySelectorAll('.ProseMirror-yjs-cursor, .sync-editor-page-break')
     .forEach((node) => node.remove());
-  printWindow.document.open();
-  printWindow.document
-    .write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title || 'Tài liệu')}</title><style>
-    @page { size: A4; margin: 2.5cm; }
-    body { color: #1e293b; font: 11pt/1.6 Arial, sans-serif; }
-    h1,h2,h3 { page-break-after: avoid; }
-    p,li,blockquote,pre { orphans: 3; widows: 3; }
-    img { max-width: 100%; }
-    a { color: inherit; }
-  </style></head><body>${content.innerHTML}</body></html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.onafterprint = () => printWindow.close();
-  printWindow.print();
+  const page = document.createElement('div');
+  page.className = 'sync-editor-paper-area sync-export-pdf';
+  const heading = document.createElement('h1');
+  heading.textContent = title || 'Tài liệu';
+  page.append(heading, content);
+  Object.assign(page.style, {
+    position: 'fixed',
+    left: '-10000px',
+    top: '0',
+    width: '794px',
+    padding: '48px 72px',
+    boxSizing: 'border-box',
+    background: '#ffffff',
+    color: '#1e293b',
+    zIndex: '-1',
+  });
+  document.body.append(page);
+  try {
+    await html2pdf()
+      .set({
+        filename: `${filename}.pdf`,
+        margin: 0,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['h1', 'h2', 'h3'] },
+      })
+      .from(page)
+      .save();
+  } catch {
+    window.alert('Không thể tạo tệp PDF. Vui lòng thử lại.');
+  } finally {
+    page.remove();
+  }
 };

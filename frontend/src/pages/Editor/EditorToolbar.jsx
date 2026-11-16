@@ -77,6 +77,7 @@ const selectToolbarState = ({ editor }) => {
       editor.getAttributes('fontSize').size || '15px',
       10
     ),
+    fontFamily: editor.getAttributes('fontFamily').family || 'Arial',
   };
 };
 
@@ -197,7 +198,21 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
             run((chain) => chain.unsetAllMarks().clearNodes())
           )}
         </div>
-        <div className="sync-editor-toolgroup" aria-label="Cỡ chữ và màu chữ">
+        <div className="sync-editor-toolgroup" aria-label="Phông và cỡ chữ">
+          <select
+            aria-label="Phông chữ"
+            value={state.fontFamily}
+            disabled={disabled}
+            onChange={(event) =>
+              editor.chain().focus().setFontFamily(event.target.value).run()
+            }
+          >
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Courier New">Courier New</option>
+          </select>
           <select
             aria-label="Cỡ chữ"
             value={state.fontSize}
@@ -278,7 +293,7 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
             className="sync-editor-export-button"
             onClick={() => exportDocument(editor, documentTitle, exportFormat)}
           >
-            Xuất
+            Xuất {exportFormat.toUpperCase()}
           </button>
         </div>
       </div>

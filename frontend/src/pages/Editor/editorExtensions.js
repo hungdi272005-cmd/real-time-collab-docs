@@ -109,6 +109,61 @@ export const FontSize = Mark.create({
   },
 });
 
+const fontFamilies = [
+  'Arial',
+  'Georgia',
+  'Times New Roman',
+  'Verdana',
+  'Courier New',
+];
+const safeFontFamily = (value) =>
+  fontFamilies.find(
+    (family) =>
+      family.toLowerCase() ===
+      `${value || ''}`
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase()
+  ) || null;
+
+export const FontFamily = Mark.create({
+  name: 'fontFamily',
+  addAttributes: () => ({
+    family: {
+      default: null,
+      parseHTML: (element) => safeFontFamily(element.style.fontFamily),
+      renderHTML: ({ family }) => {
+        const safeFamily = safeFontFamily(family);
+        return safeFamily ? { style: `font-family: "${safeFamily}"` } : {};
+      },
+    },
+  }),
+  parseHTML: () => [{ tag: 'span[style*="font-family"]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'span',
+    mergeAttributes(HTMLAttributes),
+    0,
+  ],
+  addCommands() {
+    return {
+      setFontFamily:
+        (family) =>
+        ({ commands }) => {
+          const safeFamily = safeFontFamily(family);
+          return safeFamily
+            ? commands.setMark(this.name, { family: safeFamily })
+            : false;
+        },
+      unsetFontFamily:
+        () =>
+        ({ commands }) =>
+          commands.unsetMark(this.name, { extendEmptyMarkRange: true }),
+    };
+  },
+});
+
 export const TextHighlight = Mark.create({
   name: 'textHighlight',
   addAttributes: () => ({
