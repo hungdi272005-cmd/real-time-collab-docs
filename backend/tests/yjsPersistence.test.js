@@ -20,6 +20,7 @@ const Y = require('yjs');
 const { WebsocketProvider } = require('y-websocket');
 const { WebSocket } = require('ws');
 const { readVarString } = require('lib0/decoding');
+const { yDocToProsemirrorJSON } = require('y-prosemirror');
 jest.setTimeout(60000);
 process.env.MONGOMS_DOWNLOAD_DIR = path.resolve('test-cache/mongodb-binaries');
 let mongoServer;
@@ -74,10 +75,10 @@ const startServer = async (requestedPort = 0) => {
   });
   return { child, port };
 };
-const connect = async (port, subject = userId) => {
+const connect = async (port, subject = userId, role = 'owner') => {
   const doc = new Y.Doc();
   const ticket = jwt.sign(
-    { purpose: 'yjs-connect', workspaceId, documentId, role: 'owner' },
+    { purpose: 'yjs-connect', workspaceId, documentId, role },
     secret,
     {
       subject,
@@ -194,6 +195,99 @@ test('a confirmed edit and delete survive an abrupt Yjs process restart', async 
   const restored = await connect(restarted.port);
   await waitUntil(() => saved(restored));
   expect(restored.doc.getXmlFragment('prosemirror').toString()).toBe(expected);
+});
+
+test('two editors update table cells and column widths, then reopen the saved table', async () => {
+  const cell = (type, text, attrs = {}) => ({
+    type,
+    attrs: { colspan: 1, rowspan: 1, colwidth: null, ...attrs },
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      },
+    ],
+  });
+  await Document.updateOne(
+    { _id: documentId },
+    {
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'table',
+            content: [
+              {
+                type: 'tableRow',
+                content: [
+                  cell('tableHeader', 'Tên', { colwidth: [140] }),
+                  cell('tableHeader', 'Ghi chú', { colwidth: [200] }),
+                ],
+              },
+              {
+                type: 'tableRow',
+                content: [
+                  cell('tableCell', 'Hàng một', {
+                    rowspan: 2,
+                    colwidth: [140],
+                  }),
+                  cell('tableCell', 'Ô bên phải', { colwidth: [200] }),
+                ],
+              },
+              {
+                type: 'tableRow',
+                content: [cell('tableCell', 'Hàng cuối', { colwidth: [200] })],
+              },
+            ],
+          },
+          { type: 'paragraph' },
+        ],
+      },
+    }
+  );
+  const secondUserId = String(new mongoose.Types.ObjectId());
+  await WorkspaceMember.create({
+    workspaceId,
+    userId: secondUserId,
+    role: 'editor',
+  });
+
+  const { child, port } = await startServer();
+  const first = await connect(port);
+  const second = await connect(port, secondUserId, 'editor');
+  const table = (client) => client.doc.getXmlFragment('prosemirror').get(0);
+  first.doc.transact(() => {
+    table(first).get(1).get(0).get(0).get(0).insert(0, 'Người A: ');
+    table(first).get(0).get(0).setAttribute('colwidth', [160]);
+  });
+  second.doc.transact(() => {
+    table(second).get(1).get(1).get(0).get(0).insert(0, 'Người B: ');
+  });
+  await waitUntil(() => saved(first) && saved(second));
+  const live = yDocToProsemirrorJSON(first.doc, 'prosemirror');
+  await waitUntil(
+    () =>
+      JSON.stringify(yDocToProsemirrorJSON(second.doc, 'prosemirror')) ===
+      JSON.stringify(live)
+  );
+  expect(live.content[0].content[1].content[0].content[0].content[0].text).toBe(
+    'Người A: Hàng một'
+  );
+  expect(live.content[0].content[1].content[1].content[0].content[0].text).toBe(
+    'Người B: Ô bên phải'
+  );
+  expect(live.content[0].content[0].content[0].attrs.colwidth).toEqual([160]);
+  expect(live.content[0].content[1].content[0].attrs.rowspan).toBe(2);
+
+  const exited = once(child, 'exit');
+  child.send('shutdown');
+  expect((await exited)[0]).toBe(0);
+  const projected = (await Document.findById(documentId)).content;
+  expect(projected).toEqual(live);
+  expect(await DocumentState.findOne({ documentId })).not.toBeNull();
+  const restarted = await startServer();
+  const reopened = await connect(restarted.port);
+  expect(yDocToProsemirrorJSON(reopened.doc, 'prosemirror')).toEqual(live);
 });
 
 test('graceful shutdown drains an accepted last edit and compacts before exiting', async () => {

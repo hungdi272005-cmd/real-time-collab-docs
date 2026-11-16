@@ -12,6 +12,9 @@ const shortcuts = {
   'In đậm': 'Ctrl/⌘ + B',
   'In nghiêng': 'Ctrl/⌘ + I',
   'Gạch chân': 'Ctrl/⌘ + U',
+  'Gạch ngang': 'Ctrl/⌘ + Shift + X',
+  'Chỉ số dưới': 'Ctrl/⌘ + ,',
+  'Chỉ số trên': 'Ctrl/⌘ + .',
   'Danh sách dấu đầu dòng': 'Ctrl/⌘ + Shift + 8',
   'Danh sách đánh số': 'Ctrl/⌘ + Shift + 7',
   'Liên kết': 'Ctrl/⌘ + K',
@@ -25,6 +28,9 @@ const formatButtons = [
   { label: 'In đậm', command: 'toggleBold', mark: 'bold' },
   { label: 'In nghiêng', command: 'toggleItalic', mark: 'italic' },
   { label: 'Gạch chân', command: 'toggleUnderline', mark: 'underline' },
+  { label: 'Gạch ngang', command: 'toggleStrike', mark: 'strike' },
+  { label: 'Chỉ số dưới', command: 'toggleSubscript', mark: 'subscript' },
+  { label: 'Chỉ số trên', command: 'toggleSuperscript', mark: 'superscript' },
 ];
 const listButtons = [
   {
@@ -100,6 +106,10 @@ const selectToolbarState = ({ editor }) => {
     !editor.getAttributes('heading').textAlign
       ? 'left'
       : null);
+  const blockAttributes = {
+    ...editor.getAttributes('paragraph'),
+    ...editor.getAttributes('heading'),
+  };
   return {
     ...activeMarks,
     link: editor.isActive('link'),
@@ -118,10 +128,18 @@ const selectToolbarState = ({ editor }) => {
       10
     ),
     fontFamily: editor.getAttributes('fontFamily').family || 'Arial',
+    lineHeight: blockAttributes.lineHeight || '1.75',
+    paragraphSpacing: blockAttributes.paragraphSpacing || '12',
+    indentLevel: Number(blockAttributes.indentLevel || 0),
   };
 };
 
-export default function EditorToolbar({ editor, disabled, documentTitle }) {
+export default function EditorToolbar({
+  editor,
+  disabled,
+  canExport,
+  documentTitle,
+}) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('pdf');
   const [tableOpen, setTableOpen] = useState(false);
@@ -309,6 +327,54 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
             />
           </label>
         </div>
+        <div className="sync-editor-toolgroup" aria-label="Đoạn văn">
+          <select
+            aria-label="Giãn dòng"
+            title="Giãn dòng"
+            value={state.lineHeight}
+            disabled={disabled}
+            onChange={(event) =>
+              editor.chain().focus().setLineHeight(event.target.value).run()
+            }
+          >
+            <option value="1">1.0</option>
+            <option value="1.15">1.15</option>
+            <option value="1.5">1.5</option>
+            <option value="1.75">1.75</option>
+            <option value="2">2.0</option>
+          </select>
+          <select
+            aria-label="Khoảng cách đoạn"
+            title="Khoảng cách đoạn"
+            value={state.paragraphSpacing}
+            disabled={disabled}
+            onChange={(event) =>
+              editor
+                .chain()
+                .focus()
+                .setParagraphSpacing(event.target.value)
+                .run()
+            }
+          >
+            <option value="0">Đoạn 0px</option>
+            <option value="6">Đoạn 6px</option>
+            <option value="12">Đoạn 12px</option>
+            <option value="18">Đoạn 18px</option>
+            <option value="24">Đoạn 24px</option>
+          </select>
+          {button(
+            'Giảm thụt lề',
+            run((chain) => chain.decreaseIndent()),
+            undefined,
+            state.indentLevel === 0
+          )}
+          {button(
+            'Tăng thụt lề',
+            run((chain) => chain.increaseIndent()),
+            undefined,
+            state.indentLevel >= 8
+          )}
+        </div>
         <div className="sync-editor-toolgroup">
           {listButtons.map(({ label, command, mark }) =>
             button(
@@ -328,10 +394,26 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
             )
           )}
         </div>
+        <div className="sync-editor-toolgroup">
+          {button(
+            'Ngắt trang',
+            run((chain) => chain.insertPageBreak()),
+            undefined,
+            state.inTable
+          )}
+        </div>
         <div className="sync-editor-toolgroup sync-editor-export-group">
+          <label
+            className="sync-editor-download-label"
+            htmlFor="sync-editor-export-format"
+          >
+            Tải xuống
+          </label>
           <select
+            id="sync-editor-export-format"
             aria-label="Định dạng xuất tài liệu"
             value={exportFormat}
+            disabled={!canExport}
             onChange={(event) => setExportFormat(event.target.value)}
           >
             <option value="pdf">PDF</option>
@@ -341,10 +423,20 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
           <button
             type="button"
             className="sync-editor-export-button"
-            onClick={() => exportDocument(editor, documentTitle, exportFormat)}
+            disabled={!canExport}
+            onClick={() => {
+              if (canExport)
+                void exportDocument(editor, documentTitle, exportFormat);
+            }}
           >
             Xuất {exportFormat.toUpperCase()}
           </button>
+          {exportFormat === 'md' && (
+            <small className="sync-editor-export-note">
+              Markdown giữ bảng đơn giản; bảng có ô gộp hoặc độ rộng cột được
+              xuất dạng HTML. Màu, phông chữ và bố cục trang có thể thay đổi.
+            </small>
+          )}
         </div>
         <div className="sync-editor-toolgroup">
           {/* A table inside a table cell cannot be resized or paginated sanely. */}

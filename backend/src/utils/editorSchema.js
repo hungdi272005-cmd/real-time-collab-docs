@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { getSchema, Mark } = require('@tiptap/core');
+const { getSchema, Mark, Extension } = require('@tiptap/core');
 const { StarterKit } = require('@tiptap/starter-kit');
 const { Underline } = require('@tiptap/extension-underline');
 const { Link } = require('@tiptap/extension-link');
@@ -28,6 +28,23 @@ const TextHighlight = Mark.create({
   addAttributes: () => ({ color: { default: '#fff2a8' } }),
 });
 
+const Subscript = Mark.create({ name: 'subscript' });
+const Superscript = Mark.create({ name: 'superscript' });
+
+const ParagraphFormat = Extension.create({
+  name: 'paragraphFormat',
+  addGlobalAttributes: () => [
+    {
+      types: ['paragraph', 'heading'],
+      attributes: {
+        lineHeight: { default: null },
+        paragraphSpacing: { default: null },
+        indentLevel: { default: 0 },
+      },
+    },
+  ],
+});
+
 // Keep the persistence schema compatible with the frontend editor's nodes,
 // marks and attrs.
 export const editorSchema = getSchema([
@@ -39,6 +56,9 @@ export const editorSchema = getSchema([
   FontSize,
   FontFamily,
   TextHighlight,
+  Subscript,
+  Superscript,
+  ParagraphFormat,
   Table,
   TableRow,
   TableHeader,
