@@ -24,14 +24,40 @@ const toMemberResponse = (membership, user) => ({
   removedAt: membership.removedAt,
 });
 
-export const inviteMember = async (workspaceId, invitedUserId, inviterId) => {
-  ensureValidMemberIds(workspaceId, invitedUserId);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const invitedUser =
-    await User.findById(invitedUserId).select('_id name email');
-  if (!invitedUser) {
+// Tìm tài khoản cần mời theo email (ưu tiên) hoặc userId.
+const findInvitedUser = async (workspaceId, { email, userId }) => {
+  if (email !== undefined) {
+    // Chỉ nhận chuỗi, để toán tử truy vấn như { $ne: null } không lọt vào MongoDB.
+    const normalized = typeof email === 'string' ? email.trim() : '';
+    if (!EMAIL_PATTERN.test(normalized)) {
+      throw createAppError('Email không hợp lệ', 400);
+    }
+    // Email được lưu đúng như lúc đăng ký nên so khớp không phân biệt hoa thường.
+    const user = await User.findOne({ email: normalized })
+      .collation({ locale: 'en', strength: 2 })
+      .select('_id name email');
+    if (!user) {
+      throw createAppError('Không tìm thấy tài khoản với email này', 404);
+    }
+    return user;
+  }
+
+  if (userId === undefined) {
+    throw createAppError('Vui lòng nhập email của tài khoản cần mời', 400);
+  }
+  ensureValidMemberIds(workspaceId, userId);
+  const user = await User.findById(userId).select('_id name email');
+  if (!user) {
     throw createAppError('User cần mời không tồn tại', 404);
   }
+  return user;
+};
+
+export const inviteMember = async (workspaceId, invitee, inviterId) => {
+  const invitedUser = await findInvitedUser(workspaceId, invitee);
+  const invitedUserId = invitedUser._id;
 
   const existingMembership = await WorkspaceMember.findOne({
     workspaceId,

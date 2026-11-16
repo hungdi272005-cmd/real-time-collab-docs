@@ -4,7 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../api/workspaceApi';
 import { documentApi } from '../../api/documentApi';
 import WorkspaceMembers from '../../components/workspace/WorkspaceMembers';
+import WorkspaceActions from '../../components/workspace/WorkspaceActions';
 import WorkspaceActivities from '../../components/workspace/WorkspaceActivities';
+import WorkspaceChat from '../../components/workspace/WorkspaceChat';
 import DocumentList from '../../components/workspace/DocumentList';
 import ThemeToggle from '../../components/ThemeToggle';
 import './Workspace.css';
@@ -130,6 +132,7 @@ const WorkspacePage = () => {
   const tabItems = [
     { id: 'workspace', label: 'Tổng quan' },
     { id: 'documents', label: 'Tài liệu' },
+    { id: 'chat', label: 'Chat' },
     { id: 'members', label: 'Thành viên' },
     { id: 'activity', label: 'Hoạt động' },
   ];
@@ -185,11 +188,13 @@ const WorkspacePage = () => {
             <span>/</span>
             <strong>{workspace?.name || 'Workspace'}</strong>
           </div>
-          <div className="workspace-top-user">
-            <div className="user-avatar-circle">{userInitial}</div>
-            <span>{user?.name}</span>
+          <div className="workspace-top-actions">
+            <ThemeToggle />
+            <div className="workspace-top-user">
+              <div className="user-avatar-circle">{userInitial}</div>
+              <span>{user?.name}</span>
+            </div>
           </div>
-          <ThemeToggle />
         </header>
 
         <main className="dashboard-content-area workspace-content">
@@ -216,6 +221,13 @@ const WorkspacePage = () => {
                   <h1>{workspace.name}</h1>
                   <p>Nơi quản lý tài liệu và theo dõi hoạt động của nhóm.</p>
                 </div>
+                <WorkspaceActions
+                  workspace={workspace}
+                  onUpdated={setWorkspace}
+                  onDeleted={() =>
+                    navigate('/dashboard', { state: { page: 'workspaces' } })
+                  }
+                />
               </div>
 
               <div className="workspace-tabs">
@@ -291,6 +303,12 @@ const WorkspacePage = () => {
                       <div>
                         <strong>Tài liệu</strong>
                         <small>Xem và quản lý tài liệu của nhóm</small>
+                      </div>
+                    </button>
+                    <button onClick={() => setActiveTab('chat')}>
+                      <div>
+                        <strong>Chat</strong>
+                        <small>Trò chuyện với các thành viên trong nhóm</small>
                       </div>
                     </button>
                     <button onClick={() => setActiveTab('activity')}>
@@ -369,6 +387,16 @@ const WorkspacePage = () => {
                       onDocumentsChange={setDocuments}
                     />
                   )}
+                </section>
+              )}
+
+              {activeTab === 'chat' && (
+                <section className="workspace-panel">
+                  <WorkspaceChat
+                    key={workspaceId}
+                    workspaceId={workspaceId}
+                    user={user}
+                  />
                 </section>
               )}
 

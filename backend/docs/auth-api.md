@@ -26,7 +26,8 @@ Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường,
 
 ### Lỗi
 
-- `400`: Thiếu field, email sai định dạng, mật khẩu yếu hoặc email đã tồn tại.
+- `400`: Thiếu field, field không phải chuỗi, email sai định dạng, mật khẩu yếu hoặc email đã tồn tại.
+- `429`: Quá 20 lần gọi đăng ký từ một IP trong 1 giờ.
 
 ## Đăng nhập
 
@@ -54,3 +55,8 @@ Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường,
   }
 }
 ```
+
+### Lỗi
+
+- `400`: Sai email hoặc mật khẩu.
+- `429`: Quá 10 lần đăng nhập sai từ một IP trong 15 phút.

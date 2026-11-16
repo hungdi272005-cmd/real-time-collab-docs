@@ -3,6 +3,9 @@ import { workspaceApi } from '../../api/workspaceApi';
 import WorkspaceDialog from './WorkspaceDialog';
 import './WorkspaceManagement.css';
 
+// Cùng quy tắc với backend (workspaceMemberService.js).
+const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
 const roles = {
   owner: 'Chủ nhóm',
   editor: 'Biên tập viên',
@@ -18,7 +21,7 @@ export default function WorkspaceMembers({
   loadError,
   onRetry,
 }) {
-  const [userId, setUserId] = useState('');
+  const [email, setEmail] = useState('');
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,8 +30,8 @@ export default function WorkspaceMembers({
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
-    if (action.type === 'invite' && !/^[a-f\d]{24}$/i.test(userId.trim())) {
-      setError('ID tài khoản phải gồm 24 ký tự hệ thập lục phân.');
+    if (action.type === 'invite' && !isValidEmail(email)) {
+      setError('Email không hợp lệ.');
       return;
     }
     setBusy(true);
@@ -38,14 +41,14 @@ export default function WorkspaceMembers({
       if (action.type === 'invite') {
         const { data } = await workspaceApi.inviteMember(
           workspaceId,
-          userId.trim()
+          email.trim()
         );
         onMembersChange((items) => [
           ...items.filter((item) => item.userId !== data.member.userId),
           data.member,
         ]);
         setNotice(data.message);
-        setUserId('');
+        setEmail('');
       } else if (action.type === 'role') {
         const { data } = await workspaceApi.updateMemberRole(
           workspaceId,
@@ -134,7 +137,6 @@ export default function WorkspaceMembers({
               <div className="wm-person">
                 <strong>{member.name || 'Tài khoản không có tên'}</strong>
                 <span>{member.email}</span>
-                <small>ID: {member.userId}</small>
               </div>
               <span className={`wm-badge wm-role-${member.role}`}>
                 {roles[member.role] || member.role}
@@ -179,18 +181,20 @@ export default function WorkspaceMembers({
             {action.type === 'invite' ? (
               <>
                 <p>
-                  Mời tài khoản đã đăng ký bằng ID. Thành viên mới có vai trò
+                  Mời tài khoản đã đăng ký bằng email. Thành viên mới có vai trò
                   Người xem.
                 </p>
                 <label>
-                  ID tài khoản
+                  Email
                   <input
                     autoFocus
-                    value={userId}
-                    onChange={(event) => setUserId(event.target.value)}
+                    type="email"
+                    autoComplete="off"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
                     required
                     disabled={busy}
-                    placeholder="Nhập ID tài khoản cần mời"
+                    placeholder="ten@example.com"
                   />
                 </label>
               </>
@@ -226,7 +230,7 @@ export default function WorkspaceMembers({
               className={`wm-button ${action.type === 'remove' ? 'wm-danger' : 'wm-primary'}`}
               disabled={
                 busy ||
-                (action.type === 'invite' && !userId.trim()) ||
+                (action.type === 'invite' && !email.trim()) ||
                 (action.type === 'role' && action.role === action.member.role)
               }
             >

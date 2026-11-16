@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
+import EditorTableDialog from './EditorTableDialog';
 import ToolbarIcon from './ToolbarIcon';
 import { exportDocument } from './documentExport';
 
@@ -43,8 +44,45 @@ const alignmentButtons = [
   { label: 'Căn phải', alignment: 'right' },
   { label: 'Căn đều', alignment: 'justify' },
 ];
+const tableActionGroups = [
+  {
+    label: 'Hàng',
+    actions: [
+      { label: 'Thêm hàng phía trên', command: 'addRowBefore' },
+      { label: 'Thêm hàng phía dưới', command: 'addRowAfter' },
+      { label: 'Xóa hàng', command: 'deleteRow' },
+    ],
+  },
+  {
+    label: 'Cột',
+    actions: [
+      { label: 'Thêm cột bên trái', command: 'addColumnBefore' },
+      { label: 'Thêm cột bên phải', command: 'addColumnAfter' },
+      { label: 'Xóa cột', command: 'deleteColumn' },
+    ],
+  },
+  {
+    label: 'Ô',
+    actions: [
+      { label: 'Gộp các ô đang chọn', command: 'mergeCells' },
+      { label: 'Tách ô', command: 'splitCell' },
+    ],
+  },
+  {
+    label: 'Bảng',
+    actions: [
+      { label: 'Bật/tắt hàng tiêu đề', command: 'toggleHeaderRow' },
+      { label: 'Xóa bảng', command: 'deleteTable' },
+    ],
+  },
+];
+const tableCommands = tableActionGroups.flatMap(({ actions }) =>
+  actions.map(({ command }) => command)
+);
 
 const selectToolbarState = ({ editor }) => {
+  const inTable = editor.isActive('table');
+  const can = inTable ? editor.can() : null;
   const heading = [1, 2, 3].find((level) =>
     editor.isActive('heading', { level })
   );
@@ -65,6 +103,8 @@ const selectToolbarState = ({ editor }) => {
   return {
     ...activeMarks,
     link: editor.isActive('link'),
+    inTable,
+    tableActions: tableCommands.filter((command) => can?.[command]()),
     block: editor.isActive('blockquote')
       ? 'quote'
       : heading
@@ -84,6 +124,7 @@ const selectToolbarState = ({ editor }) => {
 export default function EditorToolbar({ editor, disabled, documentTitle }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('pdf');
+  const [tableOpen, setTableOpen] = useState(false);
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   useEffect(() => {
@@ -149,6 +190,15 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
   const closeLink = () => {
     setLinkOpen(false);
     editor.commands.focus();
+  };
+  const closeTable = () => {
+    setTableOpen(false);
+    editor.commands.focus();
+  };
+  const runTableAction = (command) => {
+    if (disabled || !editor.isEditable || !tableCommands.includes(command))
+      return;
+    editor.chain().focus()[command]().run();
   };
   return (
     <>
@@ -296,7 +346,49 @@ export default function EditorToolbar({ editor, disabled, documentTitle }) {
             Xuất {exportFormat.toUpperCase()}
           </button>
         </div>
+        <div className="sync-editor-toolgroup">
+          {/* A table inside a table cell cannot be resized or paginated sanely. */}
+          {button(
+            'Chèn bảng',
+            () => setTableOpen(true),
+            undefined,
+            state.inTable
+          )}
+          <select
+            aria-label="Thao tác bảng"
+            title={
+              state.inTable
+                ? 'Thao tác bảng'
+                : 'Đặt con trỏ vào bảng để dùng các thao tác bảng'
+            }
+            value=""
+            disabled={disabled || !state.inTable}
+            onChange={(event) => runTableAction(event.target.value)}
+          >
+            <option value="">Thao tác bảng</option>
+            {tableActionGroups.map(({ label, actions }) => (
+              <optgroup key={label} label={label}>
+                {actions.map(({ label: actionLabel, command }) => (
+                  <option
+                    key={command}
+                    value={command}
+                    disabled={!state.tableActions.includes(command)}
+                  >
+                    {actionLabel}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       </div>
+      {tableOpen && (
+        <EditorTableDialog
+          editor={editor}
+          disabled={disabled}
+          onClose={closeTable}
+        />
+      )}
       {linkOpen && (
         <EditorLinkDialog
           editor={editor}

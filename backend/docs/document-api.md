@@ -29,13 +29,26 @@ Response có thêm role và quyền chỉnh sửa của user hiện tại:
 
 `isEditable` là `true` với `owner`/`editor`, và `false` với `viewer`.
 
+`document.content` là bản JSON được cập nhật định kỳ khi tạo snapshot; editor phải khôi phục qua Yjs snapshot và update log để nhận nội dung mới nhất. Xem [cơ chế lưu và xác nhận “Đã lưu”](./document-persistence.md).
+
 ## Lấy vé kết nối Yjs WebSocket
 
 `POST /api/workspaces/{workspaceId}/documents/{documentId}/yjs-ticket`
 
 Yêu cầu JWT và membership đang hoạt động. Response trả ticket có hiệu lực 60 giây để frontend dùng khi mở kết nối WebSocket; không dùng JWT đăng nhập lâu hạn trực tiếp trên URL WebSocket.
 
-Endpoint cấp ticket cho `owner`, `editor` và `viewer`. Viewer nhận nội dung và các thay đổi realtime ở chế độ chỉ xem; không có thanh công cụ chỉnh sửa. Server kiểm tra membership hiện tại khi kết nối và bỏ qua các bản tin SyncStep2/Update từ viewer, kể cả khi client cố tự gửi thay đổi. Quyền của một kết nối đã mở chưa tự cập nhật khi role bị thay đổi; cần kết nối lại.
+```json
+{
+  "ticket": "<jwt>",
+  "expiresIn": 60,
+  "role": "editor",
+  "isEditable": true
+}
+```
+
+`role` và `isEditable` phản ánh quyền tại thời điểm cấp vé; Yjs server vẫn tự kiểm tra lại quyền trong database.
+
+Endpoint cấp ticket cho `owner`, `editor` và `viewer`. Viewer nhận nội dung và các thay đổi realtime ở chế độ chỉ xem; không có thanh công cụ chỉnh sửa. Server kiểm tra quyền trước khi xử lý bản tin và định kỳ trên các socket đang mở. Khi role đổi, server đóng socket cũ và frontend tự kết nối lại để xác nhận quyền. Khi membership bị thu hồi hoặc tài liệu bị xóa, kết nối bị đóng và ngừng retry. SyncStep2/Update từ viewer không thể sửa nội dung server. Xem [phân quyền realtime](./realtime-permissions.md).
 
 ## Tạo tài liệu
 

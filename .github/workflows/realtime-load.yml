@@ -1,0 +1,56 @@
+name: Realtime load (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      clients:
+        description: Number of simulated connections
+        type: choice
+        options: ['10', '50', '100']
+        default: '10'
+      duration:
+        description: Workload duration in seconds
+        type: choice
+        options: ['10', '30', '60']
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  realtime-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongodb:
+        image: mongo:9.0.4
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      LOAD_MONGODB_URI: mongodb://localhost:27017/collab_load_test
+      LOAD_CLIENTS: ${{ inputs.clients }}
+      LOAD_DURATION: ${{ inputs.duration }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run test:load -- --clients "$LOAD_CLIENTS" --duration "$LOAD_DURATION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realtime-load-${{ inputs.clients }}-clients
+          path: backend/test-results/realtime-load/*.json
+          if-no-files-found: warn
+          retention-days: 14

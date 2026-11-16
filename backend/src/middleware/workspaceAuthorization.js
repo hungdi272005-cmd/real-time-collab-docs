@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import WorkspaceMember from '../models/WorkspaceMember.js';
+import Workspace from '../models/Workspace.js';
+import { sendServerError } from '../utils/controllerError.js';
 
 /**
  * Ensures that the authenticated user belongs to the workspace in the route.
@@ -23,7 +25,11 @@ export const checkWorkspaceMember = async (req, res, next) => {
       isActive: { $ne: false },
     }).lean();
 
-    if (!membership) {
+    const workspace = await Workspace.exists({
+      _id: workspaceId,
+      isDeleted: { $ne: true },
+    });
+    if (!membership || !workspace) {
       return res
         .status(403)
         .json({ message: 'Bạn không có quyền truy cập Workspace' });
@@ -37,9 +43,7 @@ export const checkWorkspaceMember = async (req, res, next) => {
 
     return next();
   } catch (error) {
-    return res
-      .status(500)
-      .json({ message: 'Lỗi server', error: error.message });
+    return sendServerError(res, error);
   }
 };
 
