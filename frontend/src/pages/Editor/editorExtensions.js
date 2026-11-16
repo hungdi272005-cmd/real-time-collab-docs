@@ -100,6 +100,26 @@ export const Underline = Mark.create({
   },
 });
 
+const createScriptMark = (name, tag, oppositeName) =>
+  Mark.create({
+    name,
+    parseHTML: () => [{ tag }],
+    renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
+    addCommands() {
+      return {
+        [`toggle${name[0].toUpperCase()}${name.slice(1)}`]:
+          () =>
+          ({ commands }) => {
+            commands.unsetMark(oppositeName, { extendEmptyMarkRange: true });
+            return commands.toggleMark(this.name);
+          },
+      };
+    },
+  });
+
+export const Subscript = createScriptMark('subscript', 'sub', 'superscript');
+export const Superscript = createScriptMark('superscript', 'sup', 'subscript');
+
 const safeColor = (value) =>
   typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : null;
 
@@ -312,6 +332,102 @@ export const Link = Mark.create({
 
 const alignments = ['left', 'center', 'right', 'justify'];
 const blockTypes = ['paragraph', 'heading'];
+
+const lineHeights = ['1', '1.15', '1.5', '1.75', '2'];
+const paragraphSpacings = ['0', '6', '12', '18', '24'];
+
+const updateSelectedBlocks = ({ state, dispatch }, update) => {
+  const tr = state.tr;
+  const positions = new Set();
+  let changed = false;
+  const apply = (node, position) => {
+    if (!blockTypes.includes(node.type.name) || positions.has(position)) return;
+    positions.add(position);
+    const attrs = update(node.attrs);
+    if (!attrs) return;
+    tr.setNodeMarkup(position, undefined, { ...node.attrs, ...attrs });
+    changed = true;
+  };
+
+  state.doc.nodesBetween(state.selection.from, state.selection.to, apply);
+  if (!changed) {
+    const node = state.selection.$from.parent;
+    if (blockTypes.includes(node.type.name))
+      apply(node, state.selection.$from.before());
+  }
+  if (changed && dispatch) dispatch(tr);
+  return changed;
+};
+
+export const ParagraphFormat = Extension.create({
+  name: 'paragraphFormat',
+  addGlobalAttributes: () => [
+    {
+      types: blockTypes,
+      attributes: {
+        lineHeight: {
+          default: null,
+          parseHTML: (element) =>
+            lineHeights.includes(element.style.lineHeight)
+              ? element.style.lineHeight
+              : null,
+          renderHTML: ({ lineHeight }) =>
+            lineHeights.includes(lineHeight)
+              ? { style: `line-height: ${lineHeight}` }
+              : {},
+        },
+        paragraphSpacing: {
+          default: null,
+          parseHTML: (element) => {
+            const value = element.style.marginBottom.replace('px', '');
+            return paragraphSpacings.includes(value) ? value : null;
+          },
+          renderHTML: ({ paragraphSpacing }) =>
+            paragraphSpacings.includes(paragraphSpacing)
+              ? { style: `margin-bottom: ${paragraphSpacing}px` }
+              : {},
+        },
+        indentLevel: {
+          default: 0,
+          parseHTML: (element) => {
+            const value = Number(
+              element.getAttribute('data-indent-level') || 0
+            );
+            return Number.isInteger(value)
+              ? Math.max(0, Math.min(8, value))
+              : 0;
+          },
+          renderHTML: ({ indentLevel }) => {
+            const value = Math.max(0, Math.min(8, Number(indentLevel) || 0));
+            return value
+              ? {
+                  'data-indent-level': value,
+                  style: `margin-left: ${value * 32}px`,
+                }
+              : {};
+          },
+        },
+      },
+    },
+  ],
+  addCommands: () => ({
+    setLineHeight: (value) => (props) =>
+      lineHeights.includes(String(value)) &&
+      updateSelectedBlocks(props, () => ({ lineHeight: String(value) })),
+    setParagraphSpacing: (value) => (props) =>
+      paragraphSpacings.includes(String(value)) &&
+      updateSelectedBlocks(props, () => ({ paragraphSpacing: String(value) })),
+    increaseIndent: () => (props) =>
+      updateSelectedBlocks(props, (attrs) => ({
+        indentLevel: Math.min(8, (Number(attrs.indentLevel) || 0) + 1),
+      })),
+    decreaseIndent: () => (props) =>
+      updateSelectedBlocks(props, (attrs) => ({
+        indentLevel: Math.max(0, (Number(attrs.indentLevel) || 0) - 1),
+      })),
+  }),
+});
+
 export const TextAlign = Extension.create({
   name: 'textAlign',
   addGlobalAttributes: () => [

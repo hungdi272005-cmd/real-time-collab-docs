@@ -4,6 +4,12 @@ const icons = {
   'In đậm': <path d="M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z" />,
   'In nghiêng': <path d="M10 4h10M4 20h10M15 4 9 20" />,
   'Gạch chân': <path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />,
+  'Gạch ngang': <path d="M4 12h16M8 7c.7-2 7-2 8 0M8 17c1 2 7 2 8 0" />,
+  'Chỉ số dưới': <path d="M5 6h6M5 18l6-12M14 18h5l-2.5-3-2.5 3" />,
+  'Chỉ số trên': <path d="M5 18l6-12M5 6h6M15 9h4l-2-3-2 3" />,
+  'Giảm thụt lề': <path d="M20 6H8M20 12H8M20 18H8M4 12l4-4v8z" />,
+  'Tăng thụt lề': <path d="M4 6h12M4 12h12M4 18h12M20 12l-4-4v8z" />,
+  'Ngắt trang': <path d="M5 4h14v5H5zM5 15h14v5H5zM9 12h6M12 9v6" />,
   'Bỏ định dạng': (
     <>
       <path d="m5 19 7-14 7 14M7 15h10" />
