@@ -19,6 +19,9 @@ import {
   FontSize,
   TextHighlight,
   FontFamily,
+  Subscript,
+  Superscript,
+  ParagraphFormat,
   tableExtensions,
 } from './editorExtensions';
 import {
@@ -74,6 +77,9 @@ const ConnectedEditor = ({
       FontSize,
       TextHighlight,
       FontFamily,
+      Subscript,
+      Superscript,
+      ParagraphFormat,
       ...tableExtensions,
       Pagination,
       EditorShortcuts,
@@ -120,6 +126,10 @@ const ConnectedEditor = ({
     connectionStatus === 'connected' &&
     realtimeState.phase === 'connected'
   );
+  const canExport =
+    hasSynced &&
+    realtimeState.phase !== 'blocked' &&
+    ['owner', 'editor', 'viewer'].includes(documentInfo.role);
   useEffect(() => {
     if (editor && editor.isEditable !== canEdit) editor.setEditable(canEdit);
   }, [editor, canEdit]);
@@ -255,6 +265,7 @@ const ConnectedEditor = ({
               <EditorToolbar
                 editor={editor}
                 disabled={!canEdit}
+                canExport={canExport}
                 documentTitle={documentInfo.document.title}
               />
             )}
