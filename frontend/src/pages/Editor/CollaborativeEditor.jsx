@@ -15,6 +15,9 @@ import {
   Link,
   TextAlign,
   CollaborationPresence,
+  TextColor,
+  FontSize,
+  TextHighlight,
 } from './editorExtensions';
 import { normalizeLink } from './editorUtils';
 import EditorFooter from './EditorFooter';
@@ -123,6 +126,9 @@ const ConnectedEditor = ({
       Underline,
       Link,
       TextAlign,
+      TextColor,
+      FontSize,
+      TextHighlight,
       Pagination,
       EditorShortcuts,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),
@@ -267,8 +273,12 @@ const ConnectedEditor = ({
         </div>
       )}
       <div className="sync-editor-frame">
-        {documentInfo.isEditable && editor && (
-          <EditorToolbar editor={editor} disabled={!canEdit} />
+        {editor && (
+          <EditorToolbar
+            editor={editor}
+            disabled={!canEdit}
+            documentTitle={documentInfo.document.title}
+          />
         )}
         <div className="sync-editor-paper-area">
           {!hasSynced && (

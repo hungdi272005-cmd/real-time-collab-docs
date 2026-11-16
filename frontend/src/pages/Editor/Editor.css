@@ -276,6 +276,48 @@
   outline: 2px solid #60a5fa;
   outline-offset: 1px;
 }
+.sync-editor-color-control {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  color: #f8fafc;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sync-editor-color-control > span {
+  border-bottom: 3px solid currentColor;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.sync-editor-color-control.is-highlight > span {
+  font-size: 18px;
+}
+.sync-editor-color-control input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sync-editor-color-control:focus-within {
+  outline: 2px solid #60a5fa;
+  outline-offset: 1px;
+}
+.sync-editor-toolbar .sync-editor-export-button {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  border-color: #475569;
+}
+.sync-editor-toolbar .sync-editor-export-button:hover {
+  border-color: #60a5fa;
+}
 .sync-editor-paper-area {
   padding: 24px 12px;
   overflow: auto;
