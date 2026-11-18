@@ -14,6 +14,7 @@ import Document from '../../src/models/Document.js';
 import DocumentState from '../../src/models/DocumentState.js';
 import DocumentUpdate from '../../src/models/DocumentUpdate.js';
 import Workspace from '../../src/models/Workspace.js';
+import User from '../../src/models/User.js';
 import WorkspaceMember from '../../src/models/WorkspaceMember.js';
 import { readConfig, validateLoadUri, summarize } from './config.js';
 
@@ -275,6 +276,13 @@ try {
     name: 'Realtime load test',
     ownerId: userIds[0],
   });
+  await User.insertMany(
+    userIds.map((id) => ({
+      _id: id,
+      name: 'Load test',
+      email: `${id}@test.invalid`,
+    }))
+  );
   await WorkspaceMember.insertMany(
     userIds.map((userId, index) => ({
       workspaceId,

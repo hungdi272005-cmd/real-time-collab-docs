@@ -328,3 +328,15 @@ test('destroy detaches from the socket', async () => {
   assert.equal(socket.listenerCount('chat:message'), 0);
   assert.equal(socket.disconnected, true);
 });
+
+test('server session revocation stops pending sends and detaches its listener on destroy', async () => {
+  const { socket, client, state, connected } = setup();
+  socket.open();
+  await connected();
+  socket.receive('auth:revoked');
+  assert.equal(state().status, 'unauthorized');
+  assert.equal(socket.disconnected, true);
+  assert.equal(client.send('must not send'), false);
+  client.destroy();
+  assert.equal(socket.listenerCount('auth:revoked'), 0);
+});
