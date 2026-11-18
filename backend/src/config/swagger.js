@@ -1,11 +1,12 @@
 import swaggerJSDoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import { commentPaths } from './commentOpenApi.js';
+import { passwordPaths } from './passwordOpenApi.js';
 
 const options = {
   definition: {
     openapi: '3.0.0',
-    paths: commentPaths,
+    paths: { ...commentPaths, ...passwordPaths },
     info: {
       title: 'Real-Time Collab API',
       version: '1.0.0',

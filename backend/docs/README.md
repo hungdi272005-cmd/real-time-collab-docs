@@ -75,3 +75,5 @@ Chat của workspace mở cho cả ba role.
 | `409` | Tài nguyên đã tồn tại                      |
 | `429` | Gọi đăng nhập/đăng ký quá nhiều lần        |
 | `500` | Lỗi server                                 |
+
+- [Quản lý mật khẩu, SMTP và thu hồi phiên](password-management.md)
