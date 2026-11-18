@@ -39,3 +39,19 @@ const skipInTests = () => process.env.NODE_ENV === 'test';
 
 export const loginLimiter = createLoginLimiter({ skip: skipInTests });
 export const registerLimiter = createRegisterLimiter({ skip: skipInTests });
+export const createPasswordLimiter = (options = {}) =>
+  createLimiter({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+    ...options,
+  });
+export const forgotPasswordLimiter = createPasswordLimiter({
+  skip: skipInTests,
+});
+export const resetPasswordLimiter = createPasswordLimiter({
+  skip: skipInTests,
+});
+export const changePasswordLimiter = createPasswordLimiter({
+  skip: skipInTests,
+});

@@ -15,7 +15,8 @@ export const createYjsTicket = async (req, res) => {
       req.params.workspaceId,
       req.params.documentId,
       req.user.id,
-      req.membership.role
+      req.membership.role,
+      req.user.sessionVersion
     );
 
     return res.status(200).json(result);

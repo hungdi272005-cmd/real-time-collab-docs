@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { passwordError } from '../services/passwordPolicy.js';
 import { sendServerError } from '../utils/controllerError.js';
 
 // Chặn giá trị không phải chuỗi (vd. { "$ne": null }) trước khi đưa vào truy vấn MongoDB.
@@ -24,15 +25,9 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Định dạng email không hợp lệ' });
     }
 
-    // Kiểm tra độ mạnh mật khẩu (>=8 kí tự, hoa, thường, số, kí tự đặc biệt)
-    const passwordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    if (!passwordRegex.test(password)) {
-      return res.status(400).json({
-        message:
-          'Mật khẩu phải có ít nhất 8 kí tự, bao gồm chữ hoa, chữ thường, số và kí tự đặc biệt (VD: @$!%*?&)',
-      });
-    }
+    const validationError = passwordError(password);
+    if (validationError)
+      return res.status(400).json({ message: validationError });
     // ------------------------------------
 
     // 2. Kiểm tra email đã tồn tại chưa
@@ -72,7 +67,7 @@ export const login = async (req, res) => {
 
     // 1. Tìm user theo email
     const user = await User.findOne({ email });
-    if (!user) {
+    if (!user?.passwordHash) {
       return res
         .status(400)
         .json({ message: 'Tài khoản hoặc mật khẩu không chính xác' });
@@ -88,7 +83,7 @@ export const login = async (req, res) => {
 
     // 3. Tạo token (JWT) để duy trì phiên đăng nhập
     const token = jwt.sign(
-      { userId: user._id },
+      { userId: String(user._id), sessionVersion: user.sessionVersion ?? 0 },
       process.env.JWT_SECRET,
       { expiresIn: '1d' } // Token sống được 1 ngày
     );

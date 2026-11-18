@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { isSessionActive } from '../services/authSession.js';
 import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import {
@@ -34,13 +35,22 @@ export const attachChatSocket = (
     maxHttpBufferSize: 16 * 1024,
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
-      const { userId } = jwt.verify(
-        socket.handshake.auth?.token,
-        process.env.JWT_SECRET
-      );
-      if (!mongoose.isValidObjectId(userId)) throw new Error('Invalid user');
+      const {
+        userId,
+        sessionVersion = 0,
+        exp,
+        purpose,
+      } = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET);
+      if (
+        purpose ||
+        !mongoose.isValidObjectId(userId) ||
+        !(await isSessionActive(userId, sessionVersion))
+      )
+        throw new Error('Invalid user');
+      socket.data.sessionVersion = sessionVersion;
+      socket.data.expiresAt = exp * 1000;
       socket.data.userId = String(userId);
       socket.data.sentAt = [];
       next();
@@ -48,6 +58,19 @@ export const attachChatSocket = (
       next(new Error('unauthorized'));
     }
   });
+
+  const checkSession = async (socket) => {
+    if (
+      socket.data.expiresAt > Date.now() &&
+      (await isSessionActive(socket.data.userId, socket.data.sessionVersion))
+    )
+      return true;
+    if (socket.connected) {
+      socket.emit('auth:revoked');
+      socket.disconnect(true);
+    }
+    return false;
+  };
 
   const evict = (socket, workspaceId) => {
     const room = roomOf(workspaceId);
@@ -69,6 +92,7 @@ export const attachChatSocket = (
       sockets.map((socket) => socket.data.userId)
     );
     for (const socket of sockets) {
+      if (!(await checkSession(socket))) continue;
       if (!active.has(socket.data.userId)) evict(socket, workspaceId);
     }
   };
@@ -78,6 +102,7 @@ export const attachChatSocket = (
     if (sweeping) return;
     sweeping = true;
     try {
+      await Promise.all([...io.sockets.sockets.values()].map(checkSession));
       const workspaceIds = [...io.sockets.adapter.rooms.keys()]
         .filter((room) => room.startsWith(ROOM_PREFIX))
         .map((room) => room.slice(ROOM_PREFIX.length));
@@ -106,6 +131,14 @@ export const attachChatSocket = (
     socket.on(event, async (payload, ack) => {
       const reply = typeof ack === 'function' ? ack : () => {};
       try {
+        if (!(await checkSession(socket))) {
+          reply({
+            ok: false,
+            code: 'unauthorized',
+            message: 'Phiên đăng nhập đã kết thúc.',
+          });
+          return;
+        }
         const workspaceId = payload?.workspaceId;
         if (
           typeof workspaceId !== 'string' ||

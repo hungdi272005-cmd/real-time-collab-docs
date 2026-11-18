@@ -95,6 +95,7 @@ const authorizeConnection = async (request, roomName) => {
     documentId,
     workspaceId: claims.workspaceId,
     userId: claims.sub,
+    sessionVersion: claims.sessionVersion ?? 0,
   };
   const access = await getRealtimeAccess(identity);
   return access.role ? { identity, role: access.role } : null;
