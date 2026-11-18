@@ -13,6 +13,7 @@ import DocumentState from '../src/models/DocumentState.js';
 import DocumentUpdate from '../src/models/DocumentUpdate.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
 import Workspace from '../src/models/Workspace.js';
+import User from '../src/models/User.js';
 import { createRealtimeConnection } from '../../frontend/src/pages/Editor/realtimeConnection.js';
 
 const require = createRequire(import.meta.url);
@@ -76,6 +77,13 @@ const startServer = async (requestedPort = 0) => {
   return { child, port };
 };
 const connect = async (port, subject = userId, role = 'owner') => {
+  await User.updateOne(
+    { _id: subject },
+    {
+      $setOnInsert: { name: 'Realtime test', email: `${subject}@test.invalid` },
+    },
+    { upsert: true }
+  );
   const doc = new Y.Doc();
   const ticket = jwt.sign(
     { purpose: 'yjs-connect', workspaceId, documentId, role },
@@ -467,4 +475,16 @@ test('soft-deleting a workspace closes its existing realtime connections', async
   expect(
     JSON.stringify((await Document.findById(documentId)).content)
   ).not.toContain('DENIED');
+});
+
+test('password session generation change closes open Yjs connections', async () => {
+  const { port } = await startServer();
+  const client = await connect(port);
+  const closed = [];
+  client.provider.shouldConnect = false;
+  client.provider.on('connection-close', (event) => closed.push(event));
+  await User.updateOne({ _id: userId }, { $inc: { sessionVersion: 1 } });
+  await waitUntil(() => closed.length > 0);
+  expect(closed[0].code).toBe(4003);
+  expect(closed[0].reason).toBe('session-revoked');
 });

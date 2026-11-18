@@ -271,6 +271,12 @@ const DashboardPage = () => {
                     </div>
                   </div>
                   <button
+                    className="dropdown-item"
+                    onClick={() => navigate('/account/password')}
+                  >
+                    Đổi mật khẩu
+                  </button>
+                  <button
                     className="dropdown-item logout"
                     onClick={handleLogout}
                   >

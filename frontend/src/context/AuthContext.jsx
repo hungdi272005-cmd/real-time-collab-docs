@@ -1,4 +1,10 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, {
+  createContext,
+  useState,
+  useContext,
+  useEffect,
+  useCallback,
+} from 'react';
 
 const AuthContext = createContext();
 
@@ -18,12 +24,31 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', userToken);
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setUser(null);
     setToken(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
-  };
+  }, []);
+
+  useEffect(() => {
+    const sync = (event) => {
+      if (event.key === 'token' || event.key === null) {
+        setToken(localStorage.getItem('token'));
+        try {
+          setUser(JSON.parse(localStorage.getItem('user') || 'null'));
+        } catch {
+          setUser(null);
+        }
+      }
+    };
+    window.addEventListener('storage', sync);
+    window.addEventListener('auth:expired', logout);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('auth:expired', logout);
+    };
+  }, [logout]);
 
   return (
     <AuthContext.Provider

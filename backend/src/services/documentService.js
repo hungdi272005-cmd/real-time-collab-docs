@@ -49,7 +49,13 @@ export const getDocument = async (workspaceId, documentId, role) => {
   };
 };
 
-export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
+export const issueYjsTicket = async (
+  workspaceId,
+  documentId,
+  userId,
+  role,
+  sessionVersion = 0
+) => {
   ensureValidDocumentId(documentId);
 
   if (!['owner', 'editor', 'viewer'].includes(role)) {
@@ -68,6 +74,7 @@ export const issueYjsTicket = async (workspaceId, documentId, userId, role) => {
   const ticket = jwt.sign(
     {
       purpose: 'yjs-connect',
+      sessionVersion,
       workspaceId,
       documentId,
       role,
