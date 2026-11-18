@@ -173,6 +173,12 @@ const WorkspacePage = () => {
               <div className="user-email">{user?.email}</div>
             </div>
           </div>
+          <button
+            className="workspace-logout"
+            onClick={() => navigate('/account/password')}
+          >
+            Đổi mật khẩu
+          </button>
           <button className="workspace-logout" onClick={handleLogout}>
             Đăng xuất
           </button>

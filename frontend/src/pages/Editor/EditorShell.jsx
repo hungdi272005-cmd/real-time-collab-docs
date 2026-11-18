@@ -36,6 +36,9 @@ export default function EditorShell({ workspaceId, workspaceName, children }) {
                   <code>{userId}</code>
                 </div>
               </div>
+              <button onClick={() => navigate('/account/password')}>
+                Đổi mật khẩu
+              </button>
               <button
                 onClick={() => {
                   logout();
