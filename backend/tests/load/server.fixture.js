@@ -1,5 +1,5 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import '../../src/yjsServer.js';
+import '../../src/server.js';
 
 const lag = monitorEventLoopDelay({ resolution: 20 });
 lag.enable();

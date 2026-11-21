@@ -10,9 +10,9 @@ services:
       - /app/node_modules
     depends_on:
       - backend
-      - yjs
 
   backend:
+    stop_grace_period: 30s
     build:
       context: ./backend
     restart: unless-stopped
@@ -23,25 +23,6 @@ services:
       MONGODB_URI: mongodb://mongodb:27017/collab_db
     ports:
       - '5000:5000'
-    depends_on:
-      mongodb:
-        condition: service_healthy
-
-  # Yjs WebSocket provider: đồng bộ nội dung tài liệu giữa các trình duyệt
-  yjs:
-    build:
-      context: ./backend
-    command: ['node', 'src/yjsServer.js']
-    restart: unless-stopped
-    stop_grace_period: 30s
-    env_file:
-      - ./backend/.env
-    environment:
-      YJS_HOST: 0.0.0.0
-      YJS_PORT: 1234
-      MONGODB_URI: mongodb://mongodb:27017/collab_db
-    ports:
-      - '1234:1234'
     depends_on:
       mongodb:
         condition: service_healthy

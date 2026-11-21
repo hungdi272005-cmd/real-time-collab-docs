@@ -10,7 +10,7 @@ npm run test:load --prefix backend -- --clients 50
 npm run test:load --prefix backend -- --clients 100 --duration 30
 ```
 
-Lệnh tự tạo dữ liệu trong **`collab_load_test`** trên localhost, mở tiến trình Yjs riêng bằng cổng trống, và xóa các bản ghi do lượt chạy tạo sau khi hoàn tất. Không dùng server Yjs đang phục vụ ứng dụng. Không xóa database hoặc dữ liệu của các lượt khác.
+Lệnh tự tạo dữ liệu trong **`collab_load_test`** trên localhost, mở tiến trình API/chat/Yjs chung riêng cho test bằng cổng trống, và xóa các bản ghi do lượt chạy tạo sau khi hoàn tất. Không dùng backend đang phục vụ ứng dụng. Không xóa database hoặc dữ liệu của các lượt khác.
 
 Có thể đặt `LOAD_MONGODB_URI`, ví dụ `mongodb://localhost:27017/collab_load_test`. Script từ chối URI trỏ vào database ứng dụng, `collab_test`, hoặc máy từ xa. Không chạy bài đo tải cùng lúc với bài đo khác vì sẽ làm sai kết quả.
 

@@ -6,6 +6,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
+import { resolveYjsUrl } from '../../api/serviceUrls';
 import { documentApi } from '../../api/documentApi';
 import { workspaceApi } from '../../api/workspaceApi';
 import EditorShell from './EditorShell';
@@ -333,7 +334,11 @@ const CollaborativeEditor = () => {
   useEffect(() => {
     const ydoc = new Y.Doc();
     const provider = new WebsocketProvider(
-      import.meta.env.VITE_YJS_URL || 'ws://127.0.0.1:1234',
+      resolveYjsUrl({
+        apiUrl: import.meta.env.VITE_API_URL,
+        yjsUrl: import.meta.env.VITE_YJS_URL,
+        pageUrl: window.location.href,
+      }),
       `document:${documentId}`,
       ydoc,
       { disableBc: true, connect: false }

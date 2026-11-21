@@ -26,6 +26,7 @@ export const attachChatSocket = (
   httpServer,
   {
     corsOrigins,
+    destroyUpgrade = true,
     sweepIntervalMs = 5000,
     rateLimit = { limit: 20, windowMs: 10000 },
   } = {}
@@ -33,9 +34,20 @@ export const attachChatSocket = (
   const io = new Server(httpServer, {
     cors: { origin: corsOrigins },
     maxHttpBufferSize: 16 * 1024,
+    destroyUpgrade,
   });
 
+  let closing = false;
+  let closePromise;
+  const pending = new Set();
+  const track = (task) => {
+    pending.add(task);
+    const done = () => pending.delete(task);
+    task.then(done, done);
+  };
+
   io.use(async (socket, next) => {
+    if (closing) return next(new Error('unavailable'));
     try {
       const {
         userId,
@@ -98,20 +110,25 @@ export const attachChatSocket = (
   };
 
   let sweeping = false;
-  const sweep = setInterval(async () => {
-    if (sweeping) return;
-    sweeping = true;
-    try {
-      await Promise.all([...io.sockets.sockets.values()].map(checkSession));
-      const workspaceIds = [...io.sockets.adapter.rooms.keys()]
-        .filter((room) => room.startsWith(ROOM_PREFIX))
-        .map((room) => room.slice(ROOM_PREFIX.length));
-      await Promise.all(workspaceIds.map(syncRoom));
-    } catch (error) {
-      console.error('Failed to recheck chat memberships:', error);
-    } finally {
-      sweeping = false;
-    }
+  const sweep = setInterval(() => {
+    if (closing) return;
+    track(
+      (async () => {
+        if (sweeping) return;
+        sweeping = true;
+        try {
+          await Promise.all([...io.sockets.sockets.values()].map(checkSession));
+          const workspaceIds = [...io.sockets.adapter.rooms.keys()]
+            .filter((room) => room.startsWith(ROOM_PREFIX))
+            .map((room) => room.slice(ROOM_PREFIX.length));
+          await Promise.all(workspaceIds.map(syncRoom));
+        } catch (error) {
+          console.error('Failed to recheck chat memberships:', error);
+        } finally {
+          sweeping = false;
+        }
+      })()
+    );
   }, sweepIntervalMs);
   sweep.unref?.();
 
@@ -128,7 +145,7 @@ export const attachChatSocket = (
 
   // Bọc handler: luôn trả lời qua ack và không để lỗi làm rơi tiến trình.
   const handle = (socket, event, handler) => {
-    socket.on(event, async (payload, ack) => {
+    const listener = async (payload, ack) => {
       const reply = typeof ack === 'function' ? ack : () => {};
       try {
         if (!(await checkSession(socket))) {
@@ -156,6 +173,18 @@ export const attachChatSocket = (
         console.error(`Chat event ${event} failed:`, error);
         reply({ ok: false, code: 'unavailable', message: 'Lỗi server' });
       }
+    };
+    socket.on(event, (payload, ack) => {
+      if (closing) {
+        if (typeof ack === 'function')
+          ack({
+            ok: false,
+            code: 'unavailable',
+            message: 'Server đang khởi động lại.',
+          });
+        return;
+      }
+      track(listener(payload, ack));
     });
   };
 
@@ -208,8 +237,15 @@ export const attachChatSocket = (
   return {
     io,
     close: () => {
-      clearInterval(sweep);
-      return io.close();
+      if (!closePromise) {
+        closing = true;
+        clearInterval(sweep);
+        closePromise = (async () => {
+          await Promise.allSettled([...pending]);
+          await io.close();
+        })();
+      }
+      return closePromise;
     },
   };
 };

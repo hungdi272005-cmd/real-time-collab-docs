@@ -51,15 +51,16 @@ flowchart LR
     UI[React + Tiptap]
     YC[Yjs Doc + y-websocket]
   end
-  UI -- REST / JWT --> API[Express API :5000]
-  YC -- WebSocket + ticket --> YJS[Yjs server :1234]
+  UI -- REST / JWT --> API[Server chung :5000]
+  YC -- WebSocket + ticket --> API
+  API --> YJS[Yjs gateway /yjs, cùng server]
   UI -- Socket.IO (chat) / JWT --> API
   API --> DB[(MongoDB)]
   YJS --> DB
 ```
 
 - **Express API** (`backend/src/server.js`): auth, workspace, thành viên, tài liệu, hoạt động. Cấu trúc gồm `routes`, `controllers`, `services`, `middleware` và `models`.
-- **Yjs server** (`backend/src/yjsServer.js`): một tiến trình riêng. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Server nạp `documentstates` cùng `documentupdates`, gom update thành lô và xác nhận lưu qua bản tin WebSocket riêng sau khi MongoDB ghi thành công. Snapshot được tạo định kỳ và khi đóng phòng; chỉ dọn log sau khi snapshot và `documents.content` đều ghi thành công. Lỗi ghi được tự thử lại. Xem [chi tiết lưu và khôi phục](../backend/docs/document-persistence.md).
+- **Yjs gateway** (`backend/src/socket/yjsGateway.js`): chạy chung HTTP server với API/chat; runner standalone `yjsServer.js` chỉ dùng cho thử nghiệm tách biệt. Khi client kết nối, server kiểm tra ticket JWT ngắn hạn (`POST .../documents/:id/yjs-ticket`) và quyền thành viên. Server nạp `documentstates` cùng `documentupdates`, gom update thành lô và xác nhận lưu qua bản tin WebSocket riêng sau khi MongoDB ghi thành công. Snapshot được tạo định kỳ và khi đóng phòng; chỉ dọn log sau khi snapshot và `documents.content` đều ghi thành công. Lỗi ghi được tự thử lại. Xem [chi tiết lưu và khôi phục](../backend/docs/document-persistence.md).
 - **Socket.IO** (`backend/src/socket/chatSocket.js`): chat theo workspace, chạy chung tiến trình và cổng với Express API, tách khỏi phần đồng bộ tài liệu. Tin nhắn được gửi qua socket và lưu vào `messages`; lịch sử đọc qua REST. Membership được kiểm tra lại từ database khi đọc, khi gửi và trước mỗi lần phát tin. Xem [Chat API](../backend/docs/chat-api.md).
 
 ### Luồng mở và chỉnh sửa tài liệu
@@ -130,7 +131,7 @@ erDiagram
 | GET, POST          | `/api/workspaces/:workspaceId/documents`                        | Thành viên / owner, editor      |
 | GET, PATCH, DELETE | `/api/workspaces/:workspaceId/documents/:documentId`            | Thành viên / owner, editor      |
 | POST               | `/api/workspaces/:workspaceId/documents/:documentId/yjs-ticket` | owner, editor, viewer (chỉ xem) |
-| WebSocket          | `ws://<host>:1234/document:<documentId>?ticket=...`             | Ticket hợp lệ                   |
+| WebSocket          | `ws://<host>:5000/yjs/document:<documentId>?ticket=...`         | Ticket hợp lệ                   |
 
 Chi tiết request và response: `backend/docs/` và Swagger tại `http://localhost:5000/api-docs`.
 
@@ -164,17 +165,16 @@ Khung màn hình Editor dự kiến:
 docker compose up --build
 ```
 
-| Service         | Cổng  | Vai trò                 |
-| --------------- | ----- | ----------------------- |
-| `frontend`      | 5173  | React (Vite dev server) |
-| `backend`       | 5000  | Express API             |
-| `yjs`           | 1234  | Yjs WebSocket provider  |
-| `mongodb`       | 27017 | Database                |
-| `mongo-express` | 8082  | Xem database            |
+| Service         | Cổng  | Vai trò                  |
+| --------------- | ----- | ------------------------ |
+| `frontend`      | 5173  | React (Vite dev server)  |
+| `backend`       | 5000  | Express API + chat + Yjs |
+| `mongodb`       | 27017 | Database                 |
+| `mongo-express` | 8082  | Xem database             |
 
 `mongodb` và `mongo-express` chỉ mở trên `127.0.0.1` của máy chạy Docker. Biến môi trường: xem mục 5 trong `README.md`.
 
-Chạy không dùng Docker: `npm run dev` và `npm run dev:yjs` trong `backend/`, rồi `npm run dev` trong `frontend/`.
+Chạy không dùng Docker: `npm run dev` trong `backend/`, rồi `npm run dev` trong `frontend/`.
 
 ## 8. Điều chỉnh so với báo cáo tổng quan (đã chốt)
 
@@ -183,3 +183,5 @@ Chạy không dùng Docker: `npm run dev` và `npm run dev:yjs` trong `backend/`
 3. **Đường dẫn API tài liệu:** giữ dạng lồng `/api/workspaces/:workspaceId/documents/:documentId` thay cho `/api/documents/:id`, để quyền workspace được kiểm tra ngay từ đường dẫn.
 4. **Cấu trúc backend:** giữ cách chia theo lớp (`routes`, `controllers`, `services`, `middleware`, `models`) thay cho `modules/`. Phần Socket.IO đặt ở `src/socket/`.
 5. **Phạm vi chat:** chat theo workspace (một cuộc trò chuyện chung cho mỗi workspace), không tách theo từng tài liệu; khớp với `messages.workspaceId` và UC8.
+
+Chi tiết server chung, shutdown và cấu hình Render: [unified-server.md](../backend/docs/unified-server.md).

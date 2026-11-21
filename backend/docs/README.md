@@ -27,18 +27,11 @@ Authorization: Bearer <JWT_TOKEN>
 - [Activity API](./activity-api.md)
 - [Chat API (REST + Socket.IO)](./chat-api.md)
 
-## Chạy thử Yjs WebSocket
+## Chạy server chung
 
-Yjs WebSocket chạy như một tiến trình riêng và dùng cùng MongoDB với Express. Cấu hình `MONGODB_URI`, `JWT_SECRET`, `YJS_HOST` (mặc định `127.0.0.1`) và `YJS_PORT` (mặc định `1234`) trong `backend/.env`; sao chép từ `backend/.env.example`.
+API, chat Socket.IO và Yjs mặc định chạy chung tiến trình/cổng bằng `npm run dev --prefix backend` hoặc `npm start --prefix backend`. Frontend dùng API ở `http://localhost:5000/api`, chat ở cùng origin và Yjs ở `ws://localhost:5000/yjs`.
 
-Chạy Express và Yjs server ở hai terminal:
-
-```powershell
-npm --prefix backend run dev
-npm --prefix backend run dev:yjs
-```
-
-Frontend mặc định gọi API ở `http://localhost:5000/api` và Yjs ở `ws://127.0.0.1:1234`. Khi dùng địa chỉ khác, đặt `VITE_API_URL` và `VITE_YJS_URL` trong `frontend/.env.local` (mẫu: `frontend/.env.example`). Kết nối Yjs dùng ticket ngắn hạn lấy từ API document; `owner/editor` được sửa, `viewer` chỉ xem nội dung realtime. Server chặn update từ kết nối viewer. Yjs updates và nội dung khởi tạo được lưu trong MongoDB. Không mở WebSocket ra Internet khi chưa cấu hình HTTPS/WSS và kiểm tra bảo mật triển khai.
+Xem [kiến trúc, cấu hình local/Docker/Render và kiểm thử](./unified-server.md). `npm run dev:yjs --prefix backend` chỉ dành cho chế độ standalone tách biệt; không chạy đồng thời với server chung trên cùng dữ liệu.
 
 ## Bảo mật API
 
