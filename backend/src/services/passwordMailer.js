@@ -18,14 +18,13 @@ export const passwordMailer = {
     const link = new URL('/reset-password', origin.origin);
     link.hash = new URLSearchParams({ token }).toString();
     const from =
-      process.env.EMAIL_FROM ||
-      process.env.SMTP_FROM ||
-      'SyncDoc <onboarding@resend.dev>';
+      process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim();
     const subject = 'Đặt lại mật khẩu SyncDoc';
     const text = `Bạn đã yêu cầu đặt lại mật khẩu SyncDoc. Liên kết có hiệu lực 30 phút và chỉ dùng một lần:\n\n${link.href}\n\nNếu không phải bạn yêu cầu, hãy bỏ qua email này.`;
 
     // 1. Resend API (HTTPS) - Khuyên dùng cho Render Free
     if (process.env.RESEND_API_KEY) {
+      if (!from) throw new Error('Email sender not configured');
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -42,14 +41,14 @@ export const passwordMailer = {
       });
 
       if (!response.ok) {
-        const errorText = await response.text().catch(() => '');
-        throw new Error(`Resend email failed: ${response.status} ${errorText}`);
+        throw new Error(`Resend email failed: HTTP ${response.status}`);
       }
       return;
     }
 
-    // 2. Brevo API (HTTPS) - Lựa chọn linh hoạt không cần domain riêng
+    // 2. Brevo API (HTTPS) - Yêu cầu người gửi đã được xác minh.
     if (process.env.BREVO_API_KEY) {
+      if (!from) throw new Error('Email sender not configured');
       const match = from.match(/^(.*?)\s*<(.+?)>$/);
       const sender = match
         ? { name: match[1].trim() || 'SyncDoc', email: match[2].trim() }
@@ -71,8 +70,7 @@ export const passwordMailer = {
       });
 
       if (!response.ok) {
-        const errorText = await response.text().catch(() => '');
-        throw new Error(`Brevo email failed: ${response.status} ${errorText}`);
+        throw new Error(`Brevo email failed: HTTP ${response.status}`);
       }
       return;
     }

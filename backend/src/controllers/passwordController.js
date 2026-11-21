@@ -117,9 +117,9 @@ export const forgotPassword = async (req, res) => {
             $unset: { passwordResetHash: '', passwordResetExpiresAt: '' },
           }
         );
-        // Never log SMTP errors: providers can include the recipient or email body.
+        // Never log provider errors: they can include the recipient or email body.
         console.error(
-          'Password reset email delivery failed. Check SMTP configuration.'
+          'Password reset email delivery failed. Check email provider configuration.'
         );
       }
     }
