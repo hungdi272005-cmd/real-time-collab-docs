@@ -2,7 +2,27 @@ import express from 'express';
 import { register, login } from '../controllers/authController.js';
 import { loginLimiter, registerLimiter } from '../middleware/rateLimit.js';
 
+import { authenticate } from '../middleware/authenticate.js';
+import {
+  changePassword,
+  forgotPassword,
+  resetPassword,
+} from '../controllers/passwordController.js';
+import {
+  changePasswordLimiter,
+  forgotPasswordLimiter,
+  resetPasswordLimiter,
+} from '../middleware/rateLimit.js';
+
 const router = express.Router();
+router.post(
+  '/change-password',
+  authenticate,
+  changePasswordLimiter,
+  changePassword
+);
+router.post('/forgot-password', forgotPasswordLimiter, forgotPassword);
+router.post('/reset-password', resetPasswordLimiter, resetPassword);
 
 /**
  * @swagger

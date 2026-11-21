@@ -20,4 +20,25 @@ axiosClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+axiosClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const sentToken = error.config?.headers?.Authorization;
+    if (
+      error.response?.status === 401 &&
+      sentToken &&
+      sentToken === `Bearer ${localStorage.getItem('token')}` &&
+      ![
+        '/auth/login',
+        '/auth/register',
+        '/auth/forgot-password',
+        '/auth/reset-password',
+      ].includes(error.config?.url)
+    ) {
+      window.dispatchEvent(new Event('auth:expired'));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default axiosClient;

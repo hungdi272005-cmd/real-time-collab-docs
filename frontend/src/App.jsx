@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/Landing/LandingPage';
 import LoginPage from './pages/Auth/LoginPage';
 import RegisterPage from './pages/Auth/RegisterPage';
+import PasswordPage from './pages/Auth/PasswordPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import WorkspacePage from './pages/Dashboard/WorkspacePage';
 import { useAuth } from './context/AuthContext';
@@ -27,6 +28,18 @@ function App() {
         {/* Trang Đăng nhập & Đăng ký */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/forgot-password"
+          element={<PasswordPage key="forgot" mode="forgot" />}
+        />
+        <Route
+          path="/reset-password"
+          element={<PasswordPage key="reset" mode="reset" />}
+        />
+        <Route
+          path="/account/password"
+          element={<PasswordPage key="change" mode="change" />}
+        />
 
         {/* Trang quản lý Workspace (Bảo vệ: phải có tài khoản mới vào được) */}
         <Route

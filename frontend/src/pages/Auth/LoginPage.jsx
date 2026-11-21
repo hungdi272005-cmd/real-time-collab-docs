@@ -133,6 +133,9 @@ const LoginPage = () => {
               </div>
             </div>
 
+            <div className="password-forgot-link">
+              <Link to="/forgot-password">Quên mật khẩu?</Link>
+            </div>
             <button type="submit" className="submit-btn" disabled={loading}>
               {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
             </button>

@@ -15,6 +15,13 @@ import {
   Link,
   TextAlign,
   CollaborationPresence,
+  TextColor,
+  FontSize,
+  TextHighlight,
+  FontFamily,
+  Subscript,
+  Superscript,
+  ParagraphFormat,
   tableExtensions,
 } from './editorExtensions';
 import {
@@ -66,6 +73,13 @@ const ConnectedEditor = ({
       Underline,
       Link,
       TextAlign,
+      TextColor,
+      FontSize,
+      TextHighlight,
+      FontFamily,
+      Subscript,
+      Superscript,
+      ParagraphFormat,
       ...tableExtensions,
       Pagination,
       EditorShortcuts,
@@ -112,6 +126,10 @@ const ConnectedEditor = ({
     connectionStatus === 'connected' &&
     realtimeState.phase === 'connected'
   );
+  const canExport =
+    hasSynced &&
+    realtimeState.phase !== 'blocked' &&
+    ['owner', 'editor', 'viewer'].includes(documentInfo.role);
   useEffect(() => {
     if (editor && editor.isEditable !== canEdit) editor.setEditable(canEdit);
   }, [editor, canEdit]);
@@ -243,8 +261,13 @@ const ConnectedEditor = ({
       <div className="sync-editor-workspace">
         <div className="sync-editor-document-column">
           <div className="sync-editor-frame">
-            {documentInfo.isEditable && editor && (
-              <EditorToolbar editor={editor} disabled={!canEdit} />
+            {editor && (
+              <EditorToolbar
+                editor={editor}
+                disabled={!canEdit}
+                canExport={canExport}
+                documentTitle={documentInfo.document.title}
+              />
             )}
             <div className="sync-editor-paper-area">
               {!hasSynced && (

@@ -520,9 +520,14 @@ button {
 }
 
 .sync-editor-paper-area .tiptap {
-  background: var(--page-bg) !important;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--page-bg) 0 var(--editor-page-height),
+    var(--page-gap) var(--editor-page-height)
+      calc(var(--editor-page-height) + var(--editor-page-gap))
+  ) !important;
   color: var(--page-foreground) !important;
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 .sync-editor-paper-area .tiptap h1,
@@ -546,7 +551,7 @@ button {
 }
 
 .sync-editor-page-break {
-  background: var(--page-gap) !important;
+  background: transparent !important;
 }
 
 .sync-editor-toolbar button,

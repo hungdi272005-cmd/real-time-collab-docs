@@ -316,3 +316,64 @@
     font-size: 14px;
   }
 }
+
+.password-page .auth-form-box {
+  width: 100%;
+  max-width: 440px;
+}
+.password-page .form-group input {
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+.password-page .form-group input:focus {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+.password-back {
+  display: inline-block;
+  margin-bottom: 28px;
+  color: #60a5fa;
+  text-decoration: none;
+}
+.password-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: -6px 0 16px;
+}
+.password-visibility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--text);
+  font-size: 14px;
+}
+.password-forgot-link {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 20px;
+}
+.password-forgot-link a,
+.password-link-button {
+  color: #60a5fa;
+  font-size: 14px;
+}
+.password-link-button {
+  display: block;
+  margin: 16px auto 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.auth-alert.password-success {
+  background: #22c55e14;
+  border: 1px solid #22c55e70;
+  color: var(--success);
+  line-height: 1.7;
+}

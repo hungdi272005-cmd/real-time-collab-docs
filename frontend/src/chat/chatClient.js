@@ -198,6 +198,12 @@ export const createChatClient = ({
   socket.on('disconnect', onDisconnect);
   socket.on('connect_error', onConnectError);
   socket.on('chat:message', onMessage);
+  const onAuthRevoked = () => {
+    onConnectError({ message: 'unauthorized' });
+    if (typeof window !== 'undefined')
+      window.dispatchEvent(new Event('auth:expired'));
+  };
+  socket.on('auth:revoked', onAuthRevoked);
   socket.on('chat:revoked', onRevoked);
   if (socket.connected) join();
   else publish();
@@ -262,6 +268,7 @@ export const createChatClient = ({
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
       socket.off('chat:message', onMessage);
+      socket.off('auth:revoked', onAuthRevoked);
       socket.off('chat:revoked', onRevoked);
       socket.disconnect();
     },

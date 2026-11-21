@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import User from '../models/User.js';
+import { sessionMatches } from './authSession.js';
 import Document from '../models/Document.js';
 import Workspace from '../models/Workspace.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
@@ -92,10 +94,19 @@ const readWorkspace = createBatchedReader(async (keys) => {
   return new Map(workspaces.map((workspace) => [String(workspace._id), true]));
 });
 
+const readUser = createBatchedReader(async (keys) => {
+  const users = await User.find({ _id: { $in: keys } })
+    .select('sessionVersion')
+    .setOptions(QUERY_OPTIONS)
+    .lean();
+  return new Map(users.map((user) => [String(user._id), user]));
+});
+
 export const getRealtimeAccess = async ({
   documentId,
   workspaceId,
   userId,
+  sessionVersion = 0,
 }) => {
   if (![documentId, workspaceId, userId].every(mongoose.isValidObjectId))
     return { reason: 'access-revoked' };
@@ -103,11 +114,14 @@ export const getRealtimeAccess = async ({
   const ids = [documentId, workspaceId, userId].map((id) =>
     String(id).toLowerCase()
   );
-  const [exists, role, workspaceExists] = await Promise.all([
+  const [exists, role, workspaceExists, user] = await Promise.all([
     readDocument(`${ids[0]}:${ids[1]}`),
     readRole(`${ids[1]}:${ids[2]}`),
     readWorkspace(ids[1]),
+    readUser(ids[2]),
   ]);
+  if (!sessionMatches(user, sessionVersion))
+    return { reason: 'session-revoked' };
   if (!workspaceExists) return { reason: 'workspace-deleted' };
   if (!exists) return { reason: 'document-deleted' };
   return role ? { role } : { reason: 'access-revoked' };

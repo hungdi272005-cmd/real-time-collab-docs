@@ -68,6 +68,46 @@ test('snapshot roundtrip preserves toolbar marks, text alignment and lists', () 
   expectSnapshotRoundtrip(content);
 });
 
+test('snapshot roundtrip preserves extended text and paragraph formatting', () => {
+  const content = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        attrs: {
+          textAlign: 'left',
+          lineHeight: '1.5',
+          paragraphSpacing: '18',
+          indentLevel: 2,
+        },
+        content: [
+          {
+            type: 'text',
+            text: 'Định dạng mở rộng',
+            marks: [
+              { type: 'strike' },
+              { type: 'subscript' },
+              { type: 'superscript' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const restored = expectSnapshotRoundtrip(content);
+  expect(restored.content[0].attrs).toMatchObject({
+    lineHeight: '1.5',
+    paragraphSpacing: '18',
+    indentLevel: 2,
+  });
+  expect(restored.content[0].content[0].marks).toEqual([
+    { type: 'strike' },
+    { type: 'subscript' },
+    { type: 'superscript' },
+  ]);
+});
+
 const cell = (type, text, attrs = {}) => ({
   type,
   attrs: { colspan: 1, rowspan: 1, colwidth: null, ...attrs },

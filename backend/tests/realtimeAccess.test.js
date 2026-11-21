@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import Document from '../src/models/Document.js';
 import WorkspaceMember from '../src/models/WorkspaceMember.js';
 import Workspace from '../src/models/Workspace.js';
+import User from '../src/models/User.js';
 import { getRealtimeAccess } from '../src/services/realtimeAuthorization.js';
 
 jest.setTimeout(60000);
@@ -28,6 +29,7 @@ afterEach(async () => {
     Document.deleteMany({}),
     WorkspaceMember.deleteMany({}),
     Workspace.deleteMany({}),
+    User.deleteMany({}),
   ]);
 });
 
@@ -59,6 +61,13 @@ test('resolves many concurrent checks correctly from shared queries', async () =
     id(),
     id(),
   ];
+  await User.insertMany(
+    [owner, editor, viewer, removed, stranger].map((id) => ({
+      _id: id,
+      name: 'Access test',
+      email: `${id}@test.invalid`,
+    }))
+  );
   await WorkspaceMember.create([
     { workspaceId: workspaceA, userId: owner, role: 'owner' },
     { workspaceId: workspaceA, userId: editor, role: 'editor' },
@@ -110,6 +119,11 @@ test('resolves many concurrent checks correctly from shared queries', async () =
 
 test('sees a permission change made after the previous check', async () => {
   const [workspaceId, userId] = [id(), id()];
+  await User.create({
+    _id: userId,
+    name: 'Access test',
+    email: `${userId}@test.invalid`,
+  });
   await WorkspaceMember.create({ workspaceId, userId, role: 'editor' });
   const document = await createDocument(workspaceId);
   const access = () =>
@@ -130,6 +144,11 @@ test('sees a permission change made after the previous check', async () => {
 
 test('denies access after workspace deletion despite existing document and membership', async () => {
   const [workspaceId, userId] = [id(), id()];
+  await User.create({
+    _id: userId,
+    name: 'Access test',
+    email: `${userId}@test.invalid`,
+  });
   await WorkspaceMember.create({ workspaceId, userId, role: 'editor' });
   const document = await createDocument(workspaceId);
   const access = () =>
