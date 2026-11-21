@@ -48,15 +48,15 @@ const startServer = async (requestedPort = 0) => {
   const port = reservation.address().port;
   await new Promise((resolve) => reservation.close(resolve));
   const child = fork(
-    fileURLToPath(new URL('./yjsServer.fixture.js', import.meta.url)),
+    fileURLToPath(new URL('./unifiedServer.fixture.js', import.meta.url)),
     [],
     {
       env: {
         ...process.env,
         JWT_SECRET: secret,
         MONGODB_URI: mongoUri,
-        YJS_HOST: '127.0.0.1',
-        YJS_PORT: String(port),
+        HOST: '127.0.0.1',
+        PORT: String(port),
       },
       silent: true,
       execArgv: [],
@@ -72,7 +72,7 @@ const startServer = async (requestedPort = 0) => {
   });
   await waitUntil(() => {
     if (child.exitCode !== null) throw new Error(output);
-    return output.includes('Yjs WebSocket server listening');
+    return output.includes('Unified API/chat/Yjs server listening');
   });
   return { child, port };
 };
@@ -96,7 +96,7 @@ const connect = async (port, subject = userId, role = 'owner') => {
     }
   );
   const provider = new WebsocketProvider(
-    `ws://127.0.0.1:${port}`,
+    `ws://127.0.0.1:${port}/yjs`,
     `document:${documentId}`,
     doc,
     {
