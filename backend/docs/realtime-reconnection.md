@@ -19,17 +19,17 @@ Không có refresh token tự động. Chức năng này không cung cấp lưu 
 
 Mở cùng tài liệu bằng hai tài khoản trong hai hồ sơ trình duyệt:
 
-| Tình huống            | Thao tác                                                       | Kết quả mong đợi                                                          |
-| --------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Ticket cũ hết hạn     | Để editor mở hơn 60 giây, rồi restart Yjs                      | Tự lấy ticket mới, kết nối và đồng bộ lại mà không reload                 |
-| Server dừng           | `docker compose stop yjs`, sau đó `docker compose start yjs`   | Có thông báo thử lại, khóa sửa tạm thời; tự khôi phục khi server sẵn sàng |
-| Mất mạng              | Cho trình duyệt offline rồi online                             | Nội dung vẫn hiển thị; tự nối lại và nhận thay đổi của tài khoản còn lại  |
-| Thử lại thủ công      | Bấm Kết nối lại trong lúc đang chờ                             | Thử ngay trên Y.Doc hiện tại; không nhân đôi nội dung                     |
-| Quyền thay đổi        | Mất kết nối, đổi editor thành viewer, sau đó khôi phục kết nối | Lấy lại quyền, mở ở chế độ chỉ xem                                        |
-| Bị xóa khỏi workspace | Mất kết nối, xóa membership, nối lại                           | API 403, ngừng retry và không cho sửa                                     |
-| Tài liệu bị xóa       | Mất kết nối, xóa mềm tài liệu, nối lại                         | API 404, hiển thị thông báo và ngừng retry                                |
-| JWT hết hạn           | Khi mất kết nối, dùng JWT đăng nhập đã hết hạn                 | API 401, yêu cầu đăng nhập lại                                            |
-| Rời trang khi chờ     | Chuyển sang tài liệu khác khi đang retry                       | Không có request/socket của tài liệu cũ tự mở lại                         |
+| Tình huống            | Thao tác                                                             | Kết quả mong đợi                                                          |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Ticket cũ hết hạn     | Để editor mở hơn 60 giây, rồi restart Yjs                            | Tự lấy ticket mới, kết nối và đồng bộ lại mà không reload                 |
+| Server dừng           | `docker compose stop backend`, sau đó `docker compose start backend` | Có thông báo thử lại, khóa sửa tạm thời; tự khôi phục khi server sẵn sàng |
+| Mất mạng              | Cho trình duyệt offline rồi online                                   | Nội dung vẫn hiển thị; tự nối lại và nhận thay đổi của tài khoản còn lại  |
+| Thử lại thủ công      | Bấm Kết nối lại trong lúc đang chờ                                   | Thử ngay trên Y.Doc hiện tại; không nhân đôi nội dung                     |
+| Quyền thay đổi        | Mất kết nối, đổi editor thành viewer, sau đó khôi phục kết nối       | Lấy lại quyền, mở ở chế độ chỉ xem                                        |
+| Bị xóa khỏi workspace | Mất kết nối, xóa membership, nối lại                                 | API 403, ngừng retry và không cho sửa                                     |
+| Tài liệu bị xóa       | Mất kết nối, xóa mềm tài liệu, nối lại                               | API 404, hiển thị thông báo và ngừng retry                                |
+| JWT hết hạn           | Khi mất kết nối, dùng JWT đăng nhập đã hết hạn                       | API 401, yêu cầu đăng nhập lại                                            |
+| Rời trang khi chờ     | Chuyển sang tài liệu khác khi đang retry                             | Không có request/socket của tài liệu cũ tự mở lại                         |
 
 ## Test tự động
 

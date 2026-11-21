@@ -11,7 +11,7 @@ Ticket chỉ xác thực danh tính lúc mở WebSocket. Role trong ticket khôn
 - Khi MongoDB lỗi hoặc kiểm tra quá 3 giây: đóng kết nối, không áp dụng bản tin chưa xác minh. Giới hạn hàng đợi 64 bản tin/socket; vượt giới hạn thì yêu cầu kết nối lại.
 - Khi server dừng bình thường: ngừng nhận bản tin mới, xử lý xong những bản tin đang chờ kiểm tra, rồi lưu tài liệu.
 
-Express và Yjs là hai tiến trình riêng; cơ chế này không cần Redis hoặc MongoDB change streams, nên chạy được với MongoDB standalone hiện tại. Nhờ gộp lô, số truy vấn không còn tăng theo số bản tin mà bị giới hạn bởi số lượt đọc nối tiếp nhau; khi tải cao, một bản tin có thể phải chờ lô đang chạy xong rồi mới được kiểm tra. Vẫn cần đo tải trước khi chốt số người đồng thời.
+Express và Yjs mặc định dùng chung tiến trình, nhưng quyền vẫn được đọc từ database; cơ chế này không cần Redis hoặc MongoDB change streams, nên chạy được với MongoDB standalone hiện tại. Nhờ gộp lô, số truy vấn không còn tăng theo số bản tin mà bị giới hạn bởi số lượt đọc nối tiếp nhau; khi tải cao, một bản tin có thể phải chờ lô đang chạy xong rồi mới được kiểm tra. Vẫn cần đo tải trước khi chốt số người đồng thời.
 
 ## Khi quyền thay đổi
 

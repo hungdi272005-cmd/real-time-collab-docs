@@ -20,7 +20,7 @@ Cấu hình trong `backend/.env`: `PASSWORD_RESET_ORIGIN`, `SMTP_HOST`, `SMTP_PO
 ## Thử email trên máy
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.mail.yml up -d --build backend yjs mailpit
+docker compose -f docker-compose.yml -f docker-compose.mail.yml up -d --build backend mailpit
 ```
 
 - Mở FE, chọn Quên mật khẩu và nhập email đã đăng ký.

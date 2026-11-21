@@ -23,6 +23,12 @@ export const allowedOrigins = (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS)
 
 const app = express();
 app.disable('x-powered-by');
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  if (!Number.isSafeInteger(hops) || hops < 0)
+    throw new Error('TRUST_PROXY must be a non-negative hop count');
+  app.set('trust proxy', hops);
+}
 
 // Middleware
 app.use(cors({ origin: allowedOrigins }));

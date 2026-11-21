@@ -1,5 +1,5 @@
 # SMTP sandbox cục bộ: không gửi email ra Internet.
-# docker compose -f docker-compose.yml -f docker-compose.mail.yml up -d --build backend yjs mailpit
+# docker compose -f docker-compose.yml -f docker-compose.mail.yml up -d --build backend mailpit
 services:
   backend:
     environment:

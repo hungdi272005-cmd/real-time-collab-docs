@@ -106,8 +106,8 @@ const startServer = async () => {
         ...process.env,
         JWT_SECRET: secret,
         MONGODB_URI: uri,
-        YJS_HOST: '127.0.0.1',
-        YJS_PORT: String(port),
+        HOST: '127.0.0.1',
+        PORT: String(port),
       },
       silent: true,
       execArgv: [],
@@ -123,7 +123,7 @@ const startServer = async () => {
     if (measuring && message.type === 'metrics') resources.push(message);
   });
   await waitUntil(
-    () => serverOutput.includes('Yjs WebSocket server listening'),
+    () => serverOutput.includes('Unified API/chat/Yjs server listening'),
     'server startup'
   );
 };
@@ -154,7 +154,7 @@ const connect = async (index, recovery = false) => {
     }
   );
   const provider = new WebsocketProvider(
-    `ws://127.0.0.1:${port}`,
+    `ws://127.0.0.1:${port}/yjs`,
     `document:${documents[room]._id}`,
     doc,
     {
