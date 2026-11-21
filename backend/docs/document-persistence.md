@@ -38,7 +38,9 @@ Test tự động kiểm tra gom lô, lỗi database và retry, snapshot định
 Kiểm tra thủ công bằng hai tài khoản cùng mở một tài liệu:
 
 1. Gõ rồi xóa chữ; trạng thái chuyển sang chờ lưu trước khi trở lại “Đã lưu”.
-2. Sau “Đã lưu”, chạy `docker compose restart yjs`, mở lại tài liệu và đối chiếu nội dung/định dạng.
+2. Sau “Đã lưu”, chạy `docker compose restart backend`, mở lại tài liệu và đối chiếu nội dung/định dạng.
 3. Trong môi trường phát triển, tạm dừng MongoDB, sửa nội dung, rồi bật lại MongoDB. Giữ trang và server mở; xác nhận dữ liệu tự lưu lại dù không gõ thêm. Trong lúc lỗi không được hiện “Đã lưu”.
 
 Xem thêm [kết nối lại và làm mới ticket](./realtime-reconnection.md), [kiểm tra và thu hồi quyền trên socket đang mở](./realtime-permissions.md).
+
+Server mặc định hiện là [server chung](./unified-server.md); các quy tắc lưu/khôi phục ở đây áp dụng cả khi API/chat/Yjs dùng cùng tiến trình.

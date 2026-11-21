@@ -9,7 +9,7 @@ Website cho phép các thành viên cùng tham gia một không gian làm việc
 - **Frontend:** React + Vite, Tiptap, Yjs, Y-Websocket
 - **Backend:** Node.js + Express, Socket.IO, Yjs Provider
 - **Database:** MongoDB (Mongoose)
-- **Deployment:** Docker Compose
+- **Deployment:** Docker Compose; cấu hình một Web Service Render tại `render.yaml`
 
 ## 3. Cấu trúc dự án (Monorepo)
 
@@ -60,7 +60,7 @@ Các file `.env` và `.env.local` không được commit. Mỗi thư mục có m
 
 | File mẫu                | Sao chép thành        | Bắt buộc                                                 |
 | ----------------------- | --------------------- | -------------------------------------------------------- |
-| `backend/.env.example`  | `backend/.env`        | Có. API, Yjs server và Docker Compose đều đọc file này   |
+| `backend/.env.example`  | `backend/.env`        | Có. Server chung và Docker Compose đọc file này          |
 | `frontend/.env.example` | `frontend/.env.local` | Không. Chỉ cần khi API hoặc Yjs không ở địa chỉ mặc định |
 
 ```powershell
@@ -68,11 +68,16 @@ Copy-Item backend/.env.example backend/.env
 ```
 
 Sau khi sao chép, đổi `JWT_SECRET` thành một chuỗi ngẫu nhiên. Frontend đọc
-`VITE_API_URL` (mặc định `http://localhost:5000/api`) và `VITE_YJS_URL` (mặc định
-`ws://127.0.0.1:1234`); Vite chỉ đọc hai biến này lúc khởi động dev server hoặc
-lúc build, nên phải chạy lại sau khi sửa. Chat (Socket.IO) dùng chung origin với
-`VITE_API_URL`; đặt `VITE_SOCKET_URL` nếu cần địa chỉ khác.
+`VITE_API_URL` (mặc định `http://localhost:5000/api`). Yjs tự dùng cùng server ở
+`/yjs` (`ws://localhost:5000/yjs`, hoặc WSS khi API là HTTPS); đặt `VITE_YJS_URL`
+chỉ khi cần ghi đè. Nếu env cũ còn trỏ cổng 1234, cần xóa/sửa dòng đó. Vite chỉ
+đọc env lúc khởi động hoặc build. Chat dùng chung origin API; đặt `VITE_SOCKET_URL`
+nếu cần địa chỉ khác.
 
 Trong Docker Compose, MongoDB (`27017`) và mongo-express (`8082`) chỉ mở trên
 `127.0.0.1` của máy chạy Docker vì MongoDB dev không bật xác thực. Frontend,
-API và Yjs vẫn mở trên mọi địa chỉ của máy.
+server API/chat/Yjs chung vẫn mở trên mọi địa chỉ của máy.
+
+## 6. Server chung và triển khai
+
+Chỉ cần `npm run dev --prefix backend` cho cả API/chat/Yjs. Docker không còn cần container Yjs riêng. Đọc [hướng dẫn server chung](backend/docs/unified-server.md) trước khi nâng cấp từ cấu hình cũ hoặc deploy Render. Nhánh này chưa triển khai gửi email qua HTTPS cho Render Free.
