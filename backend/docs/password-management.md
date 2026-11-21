@@ -15,7 +15,11 @@ Token sinh bằng 32 byte ngẫu nhiên; chỉ hash SHA-256 được lưu trên 
 
 Liên kết `/reset-password#token=...` chứa token trong fragment, không đưa vào HTTP access log hoặc Referer. FE đọc vào bộ nhớ và xóa fragment khỏi thanh địa chỉ; tải lại trang sau đó cần mở lại email. URL chỉ dựng từ `PASSWORD_RESET_ORIGIN`, không dùng request Host. Không trả token qua API, không ghi token/mật khẩu/nội dung SMTP vào log. Lỗi SMTP chỉ log thông báo cấu hình cố định và hủy token tương ứng. Các trường reset mặc định không được chọn khi đọc model.
 
-Cấu hình trong `backend/.env`: `PASSWORD_RESET_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASS`. Production yêu cầu origin HTTPS và SMTP TLS. Hướng dẫn SMTP: https://nodemailer.com/smtp . Không dùng URL hoặc mật khẩu SMTP trong frontend.
+Cấu hình trong `backend/.env`:
+
+- `PASSWORD_RESET_ORIGIN`: origin frontend tin cậy (bắt buộc HTTPS trong production).
+- **HTTPS API (Render Free / Production):** Cấu hình `RESEND_API_KEY` (hoặc `BREVO_API_KEY`) và `EMAIL_FROM`. Do Render Free chặn các cổng SMTP 25, 465, 587, việc gửi email qua HTTPS API (cổng 443) đảm bảo không bị chặn và không cần thư viện phụ thuộc ngoài.
+- **SMTP (Localhost / Sandbox / Server hỗ trợ SMTP):** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASS`. Production dùng SMTP yêu cầu SMTP TLS. Hướng dẫn SMTP: https://nodemailer.com/smtp . Không dùng URL hoặc mật khẩu SMTP/API trong frontend.
 
 ## Thử email trên máy
 
