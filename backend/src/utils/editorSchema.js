@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { getSchema, Mark, Extension } = require('@tiptap/core');
+const { getSchema, Mark, Node, Extension } = require('@tiptap/core');
 const { StarterKit } = require('@tiptap/starter-kit');
 const { Underline } = require('@tiptap/extension-underline');
 const { Link } = require('@tiptap/extension-link');
@@ -30,6 +30,19 @@ const TextHighlight = Mark.create({
 
 const Subscript = Mark.create({ name: 'subscript' });
 const Superscript = Mark.create({ name: 'superscript' });
+const Image = Node.create({
+  name: 'image',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes: () => ({
+    src: { default: null },
+    alt: { default: '' },
+    title: { default: null },
+    width: { default: 100 },
+  }),
+});
 
 const ParagraphFormat = Extension.create({
   name: 'paragraphFormat',
@@ -58,6 +71,7 @@ export const editorSchema = getSchema([
   TextHighlight,
   Subscript,
   Superscript,
+  Image,
   ParagraphFormat,
   Table,
   TableRow,
