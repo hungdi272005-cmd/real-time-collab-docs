@@ -226,6 +226,7 @@ export default function EditorToolbar({
   };
   const closeSearch = () => {
     setSearchOpen(false);
+    editor.commands.setSearchHighlights({ query: '', activeIndex: -1 });
     editor.commands.focus();
   };
   const runTableAction = (command) => {
