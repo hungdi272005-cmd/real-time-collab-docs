@@ -29,7 +29,15 @@ export const commentPaths = {
   [base]: {
     parameters: ids,
     get: operation('Danh sách bình luận (50 thread/trang)', {
-      parameters: [{ in: 'query', name: 'before', schema: { type: 'string' } }],
+      parameters: [
+        { in: 'query', name: 'before', schema: { type: 'string' } },
+        {
+          in: 'query',
+          name: 'tabId',
+          description: 'Tab chứa bình luận; bỏ trống = tab mặc định',
+          schema: { type: 'string' },
+        },
+      ],
     }),
     post: operation('Bình luận đoạn đã chọn; mọi thành viên được bình luận', {
       responses: { ...responses, 201: { description: 'Đã tạo bình luận' } },
@@ -38,6 +46,11 @@ export const commentPaths = {
         required: ['body', 'quote', 'anchor'],
         properties: {
           body: { type: 'string', maxLength: 2000 },
+          tabId: {
+            type: 'string',
+            description:
+              'Tab chứa đoạn được bình luận; bỏ trống = tab mặc định. Mốc chỉ có nghĩa trong đúng tab này.',
+          },
           quote: { type: 'string', maxLength: 2000 },
           anchor: {
             type: 'object',

@@ -1,5 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -8,6 +14,7 @@ import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import { resolveYjsUrl } from '../../api/serviceUrls';
 import { documentApi } from '../../api/documentApi';
+import { documentTabApi } from '../../api/documentTabApi';
 import { workspaceApi } from '../../api/workspaceApi';
 import EditorShell from './EditorShell';
 import EditorToolbar from './EditorToolbar';
@@ -37,6 +44,16 @@ import { createPersistenceTracker } from './documentPersistence';
 import { createRealtimeConnection } from './realtimeConnection';
 import CommentPanel from './CommentPanel';
 import { CommentHighlights } from './commentAnchors';
+import DocumentTabBar from './DocumentTabBar';
+import DeleteTabDialog, { shouldSkipDeleteTabConfirm } from './DeleteTabDialog';
+import WorkspaceDialog from '../../components/workspace/WorkspaceDialog';
+import {
+  applyMove,
+  listenForTabChanges,
+  neighbourAfterDelete,
+  pickActiveTab,
+  roomNameFor,
+} from './documentTabs';
 
 const ConnectedEditor = ({
   documentInfo,
@@ -46,6 +63,9 @@ const ConnectedEditor = ({
   onReconnect,
   persistenceTracker,
   realtimeState,
+  tabId,
+  tabBar,
+  tabExport,
 }) => {
   const navigate = useNavigate();
   const [connectionStatus, setConnectionStatus] = useState(
@@ -247,6 +267,7 @@ const ConnectedEditor = ({
           </div>
         </div>
       </div>
+      {tabBar}
       {realtimeState.message && (
         <div className="sync-editor-readonly" role="status">
           {realtimeState.message} Nội dung đang mở được giữ nguyên; tạm khóa
@@ -268,6 +289,7 @@ const ConnectedEditor = ({
                 disabled={!canEdit}
                 canExport={canExport}
                 documentTitle={documentInfo.document.title}
+                tabExport={tabExport}
               />
             )}
             <div className="sync-editor-paper-area">
@@ -295,6 +317,7 @@ const ConnectedEditor = ({
             editor={editor}
             workspaceId={workspaceId}
             documentId={documentInfo.document._id}
+            tabId={tabId}
             role={documentInfo.role}
             connected={realtimeState.phase === 'connected'}
           />
@@ -304,15 +327,77 @@ const ConnectedEditor = ({
   );
 };
 
+const TAB_REFRESH_MS = 15000;
+
 const CollaborativeEditor = () => {
   const { workspaceId, documentId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTabId = searchParams.get('tab');
   const [connection, setConnection] = useState(null);
   const [realtimeState, setRealtimeState] = useState({
     phase: 'connecting',
     message: '',
   });
   const [workspaceName, setWorkspaceName] = useState('Workspace');
+  const [tabsState, setTabsState] = useState({
+    documentId: null,
+    tabs: null,
+    previous: [],
+  });
+  const [tabsError, setTabsError] = useState('');
+  const [tabActionError, setTabActionError] = useState('');
+  const [tabNotice, setTabNotice] = useState('');
+  const [tabBusy, setTabBusy] = useState(false);
+  // Tab đang chờ xác nhận xóa: { tab, error }.
+  const [pendingDelete, setPendingDelete] = useState(null);
+  // Hành động rời tab đang chờ xác nhận vì còn thay đổi chưa lưu.
+  const [pendingLeave, setPendingLeave] = useState(null);
+  const tabsRequest = useRef(0);
   const { user } = useAuth();
+
+  const tabs = tabsState.documentId === documentId ? tabsState.tabs : null;
+  const previousTabs =
+    tabsState.documentId === documentId ? tabsState.previous : [];
+  const activeTab = tabs
+    ? pickActiveTab(tabs, requestedTabId, previousTabs)
+    : null;
+  const activeTabId = activeTab?._id ?? null;
+
+  // Mọi danh sách tab đi qua đây. Danh sách nhận sau luôn thắng: phản hồi của
+  // request cũ về muộn bị bỏ qua.
+  const receiveTabs = useCallback(
+    (nextTabs) => {
+      tabsRequest.current += 1;
+      setTabsState((current) => ({
+        documentId,
+        tabs: nextTabs,
+        previous: current.documentId === documentId ? current.tabs || [] : [],
+      }));
+      setTabsError('');
+    },
+    [documentId]
+  );
+  const refreshTabs = useCallback(
+    async (signal) => {
+      const request = ++tabsRequest.current;
+      try {
+        const { data } = await documentTabApi.list(workspaceId, documentId, {
+          signal,
+        });
+        if (request === tabsRequest.current && !signal?.aborted)
+          receiveTabs(data.tabs);
+      } catch (error) {
+        if (signal?.aborted || request !== tabsRequest.current) return;
+        const status = error.response?.status;
+        if (status === 403)
+          setTabsError('Bạn không có quyền truy cập tài liệu này.');
+        else if (status === 404)
+          setTabsError('Tài liệu không tồn tại hoặc đã bị xóa.');
+        // Lỗi mạng: giữ danh sách hiện có, lần làm mới sau sẽ thử lại.
+      }
+    },
+    [workspaceId, documentId, receiveTabs]
+  );
 
   // The workspace label must not delay document loading or refetch on reconnect.
   useEffect(() => {
@@ -331,7 +416,45 @@ const CollaborativeEditor = () => {
     return () => controller.abort();
   }, [workspaceId]);
 
+  // Danh sách tab: tải ngay, nhận thông báo đẩy qua kết nối Yjs và làm mới
+  // định kỳ để vẫn đúng khi server Yjs chạy ở tiến trình riêng.
   useEffect(() => {
+    const controller = new AbortController();
+    setTabNotice('');
+    setTabActionError('');
+    void refreshTabs(controller.signal);
+    const refreshVisible = () => {
+      if (!document.hidden) void refreshTabs(controller.signal);
+    };
+    const timer = setInterval(refreshVisible, TAB_REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshVisible);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisible);
+    };
+  }, [refreshTabs]);
+
+  // URL luôn chỉ đúng tab đang mở (chia sẻ link, F5 không đổi tab).
+  useEffect(() => {
+    if (!activeTabId || activeTabId === requestedTabId) return;
+    const removed =
+      requestedTabId && previousTabs.find((tab) => tab._id === requestedTabId);
+    if (removed)
+      setTabNotice(
+        `Tab “${removed.title}” vừa bị xóa. Đã chuyển sang tab “${activeTab.title}”.`
+      );
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', activeTabId);
+    setSearchParams(next, { replace: true });
+    // Chỉ chạy khi tab cần mở khác tab trên URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTabId, requestedTabId]);
+
+  // Mỗi tab một Y.Doc, một provider và một phòng Yjs riêng.
+  useEffect(() => {
+    if (!activeTabId) return undefined;
+    const tabId = activeTabId;
     const ydoc = new Y.Doc();
     const provider = new WebsocketProvider(
       resolveYjsUrl({
@@ -339,11 +462,24 @@ const CollaborativeEditor = () => {
         yjsUrl: import.meta.env.VITE_YJS_URL,
         pageUrl: window.location.href,
       }),
-      `document:${documentId}`,
+      roomNameFor(documentId, tabId),
       ydoc,
       { disableBc: true, connect: false }
     );
     const persistenceTracker = createPersistenceTracker(provider, ydoc);
+    // Có sửa cục bộ mà máy chủ chưa xác nhận lưu?
+    let unsavedLocalEdits = false;
+    const trackLocalEdit = (_update, origin) => {
+      if (origin !== provider) unsavedLocalEdits = true;
+    };
+    ydoc.on('update', trackLocalEdit);
+    const stopSaveWatch = persistenceTracker.subscribe(() => {
+      if (persistenceTracker.getSnapshot() === 'saved')
+        unsavedLocalEdits = false;
+    });
+    const stopTabEvents = listenForTabChanges(provider, () => {
+      void refreshTabs();
+    });
     const manager = createRealtimeConnection({
       provider,
       authorize: async (signal) => {
@@ -351,9 +487,7 @@ const CollaborativeEditor = () => {
           documentApi.getDocument(workspaceId, documentId, {
             signal,
           }),
-          documentApi.getYjsTicket(workspaceId, documentId, {
-            signal,
-          }),
+          documentApi.getYjsTicket(workspaceId, documentId, { signal }, tabId),
         ]);
 
         return {
@@ -361,22 +495,29 @@ const CollaborativeEditor = () => {
           documentInfo: documentResponse.data,
         };
       },
-      onAccess: (documentInfo) =>
+      onAccess: (documentInfo) => {
+        if (Array.isArray(documentInfo.tabs)) receiveTabs(documentInfo.tabs);
         setConnection((current) =>
           current?.provider === provider
             ? { ...current, documentInfo }
             : current
-        ),
+        );
+      },
     });
     provider.awareness.setLocalStateField('user', createPresenceUser(user));
 
-    setConnection({
+    setConnection((current) => ({
+      tabId,
       manager,
       persistenceTracker,
+      hasUnsavedEdits: () =>
+        unsavedLocalEdits && persistenceTracker.getSnapshot() !== 'saved',
       documentInfo: null,
+      // Giữ tiêu đề tài liệu trong lúc chuyển tab để bố cục không nhảy.
+      lastDocumentInfo: current?.documentInfo || current?.lastDocumentInfo,
       ydoc,
       provider,
-    });
+    }));
     const unsubscribe = manager.subscribe(() =>
       setRealtimeState(manager.getSnapshot())
     );
@@ -384,36 +525,249 @@ const CollaborativeEditor = () => {
 
     return () => {
       unsubscribe();
+      stopSaveWatch();
+      stopTabEvents();
+      ydoc.off('update', trackLocalEdit);
       manager.destroy();
       persistenceTracker.destroy();
       provider.destroy();
       ydoc.destroy();
     };
-  }, [workspaceId, documentId, user]);
+  }, [workspaceId, documentId, activeTabId, user, refreshTabs, receiveTabs]);
+
+  // Người khác vừa xóa tab đang chờ xác nhận: đóng hộp thoại.
+  useEffect(() => {
+    if (
+      pendingDelete &&
+      tabs &&
+      !tabBusy &&
+      !tabs.some((tab) => tab._id === pendingDelete.tab._id)
+    )
+      setPendingDelete(null);
+  }, [tabs, pendingDelete, tabBusy]);
+
+  // Bị chặn (vé 404, socket 4004...) có thể là do tab vừa bị xóa: tải lại
+  // danh sách để tự chuyển sang tab còn lại.
+  useEffect(() => {
+    if (realtimeState.phase === 'blocked') void refreshTabs();
+  }, [realtimeState.phase, refreshTabs]);
+
+  // Còn thay đổi chưa được máy chủ xác nhận lưu: hỏi trước khi rời tab.
+  const leaveTab = (proceed) => {
+    if (connection?.hasUnsavedEdits?.()) setPendingLeave(() => proceed);
+    else proceed();
+  };
+  const openTab = (tabId, { replace = false } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tabId);
+    setSearchParams(next, { replace });
+  };
+  const runTabAction = async (action, fallbackMessage) => {
+    setTabBusy(true);
+    setTabActionError('');
+    try {
+      return await action();
+    } catch (error) {
+      setTabActionError(error.response?.data?.message || fallbackMessage);
+      void refreshTabs();
+      return null;
+    } finally {
+      setTabBusy(false);
+    }
+  };
+  const selectTab = (tabId) => {
+    if (tabId === activeTabId) return;
+    leaveTab(() => {
+      setTabNotice('');
+      setTabActionError('');
+      openTab(tabId);
+    });
+  };
+  const createTab = () =>
+    leaveTab(() =>
+      runTabAction(async () => {
+        const { data } = await documentTabApi.create(workspaceId, documentId);
+        await refreshTabs();
+        setTabNotice('');
+        openTab(data.tab._id);
+      }, 'Không thể tạo tab mới.')
+    );
+  const renameTab = (tab, title) =>
+    runTabAction(async () => {
+      await documentTabApi.rename(workspaceId, documentId, tab._id, title);
+      await refreshTabs();
+      return true;
+    }, 'Không thể đổi tên tab.');
+  const moveTab = (tab, afterTabId) =>
+    runTabAction(async () => {
+      // Hiển thị thứ tự mới ngay; danh sách từ server sẽ xác nhận lại.
+      tabsRequest.current += 1;
+      setTabsState((current) => ({
+        ...current,
+        tabs: applyMove(current.tabs || [], tab._id, afterTabId),
+      }));
+      await documentTabApi.move(workspaceId, documentId, tab._id, afterTabId);
+      await refreshTabs();
+    }, 'Không thể sắp xếp lại tab.');
+  const userId = user?.id || user?._id;
+  const performDeleteTab = async (tab, { fromDialog }) => {
+    if (!tab || tabBusy) return;
+    setTabBusy(true);
+    try {
+      const neighbour =
+        tab._id === activeTabId ? neighbourAfterDelete(tabs, tab._id) : null;
+      await documentTabApi.remove(workspaceId, documentId, tab._id);
+      setPendingDelete(null);
+      if (neighbour) openTab(neighbour._id, { replace: true });
+      setTabNotice('');
+      setTabActionError('');
+      await refreshTabs();
+    } catch (error) {
+      const message = error.response?.data?.message || 'Không thể xóa tab.';
+      // Đang mở hộp thoại: báo lỗi ngay trong đó (ví dụ khi là tab cuối cùng).
+      if (fromDialog) setPendingDelete({ tab, error: message });
+      else setTabActionError(message);
+      void refreshTabs();
+    } finally {
+      setTabBusy(false);
+    }
+  };
+  const deleteTab = (tab) => {
+    if (shouldSkipDeleteTabConfirm(userId))
+      void performDeleteTab(tab, { fromDialog: false });
+    else setPendingDelete({ tab, error: '' });
+  };
+  const loadTabsForExport = async () => {
+    const { data } = await documentTabApi.content(workspaceId, documentId);
+    return data.tabs.map((tab) => ({
+      title: tab.title,
+      content: tab.content,
+      isCurrent: tab._id === activeTabId,
+    }));
+  };
+
+  const documentInfo =
+    connection?.tabId === activeTabId ? connection?.documentInfo : null;
+  const headerInfo = documentInfo || connection?.lastDocumentInfo;
+  const tabBar = tabs && (
+    <DocumentTabBar
+      tabs={tabs}
+      activeTabId={activeTabId}
+      canEdit={Boolean(headerInfo?.isEditable)}
+      busy={tabBusy}
+      error={tabActionError}
+      notice={tabNotice}
+      onSelect={selectTab}
+      onCreate={createTab}
+      onRename={renameTab}
+      onMove={moveTab}
+      onDelete={deleteTab}
+    />
+  );
+  const leaveDialog = pendingLeave && (
+    <WorkspaceDialog
+      className="wm-workspace-dialog"
+      title="Thay đổi chưa được lưu"
+      description="Máy chủ chưa xác nhận đã lưu nội dung bạn vừa sửa trong tab này."
+      onClose={() => setPendingLeave(null)}
+      footer={
+        <div className="wm-dialog-footer">
+          <button
+            className="wm-button wm-primary"
+            type="button"
+            onClick={() => setPendingLeave(null)}
+          >
+            Ở lại tab này
+          </button>
+          <button
+            className="wm-button"
+            type="button"
+            onClick={() => {
+              const proceed = pendingLeave;
+              setPendingLeave(null);
+              proceed();
+            }}
+          >
+            Vẫn chuyển tab
+          </button>
+        </div>
+      }
+    >
+      <div className="wm-workspace-form">
+        <div className="wm-workspace-delete-note">
+          <p>
+            Chuyển tab lúc này có thể làm mất phần chưa gửi lên máy chủ. Hãy chờ
+            trạng thái <strong>Đã lưu</strong> rồi chuyển tab.
+          </p>
+        </div>
+      </div>
+    </WorkspaceDialog>
+  );
+  const deleteDialog = pendingDelete && (
+    <DeleteTabDialog
+      key={pendingDelete.tab._id}
+      tab={pendingDelete.tab}
+      userId={userId}
+      busy={tabBusy}
+      error={pendingDelete.error}
+      onCancel={() => setPendingDelete(null)}
+      onConfirm={() =>
+        performDeleteTab(pendingDelete.tab, { fromDialog: true })
+      }
+    />
+  );
 
   return (
     <EditorShell workspaceId={workspaceId} workspaceName={workspaceName}>
-      {!connection?.documentInfo ? (
+      {deleteDialog}
+      {leaveDialog}
+      {tabsError ? (
         <div className="sync-editor-message" role="status">
-          <p>{realtimeState.message || 'Đang mở tài liệu...'}</p>
-          {['retrying', 'offline', 'blocked'].includes(realtimeState.phase) && (
-            <button
-              className="wm-button wm-primary"
-              onClick={() => connection?.manager.reconnect()}
-            >
-              Thử lại
-            </button>
-          )}
+          <p>{tabsError}</p>
         </div>
+      ) : !documentInfo ? (
+        <>
+          {headerInfo && (
+            <div className="sync-editor-heading">
+              <div className="sync-editor-title-block">
+                <h1>{headerInfo.document.title}</h1>
+              </div>
+            </div>
+          )}
+          {tabBar}
+          <div className="sync-editor-message" role="status">
+            <p>
+              {realtimeState.message ||
+                (tabs ? 'Đang mở tab...' : 'Đang mở tài liệu...')}
+            </p>
+            {['retrying', 'offline', 'blocked'].includes(
+              realtimeState.phase
+            ) && (
+              <button
+                className="wm-button wm-primary"
+                onClick={() => connection?.manager.reconnect()}
+              >
+                Thử lại
+              </button>
+            )}
+          </div>
+        </>
       ) : (
         <ConnectedEditor
-          key={documentId}
+          key={`${documentId}:${activeTabId}`}
           realtimeState={realtimeState}
           persistenceTracker={connection.persistenceTracker}
-          documentInfo={connection.documentInfo}
+          documentInfo={documentInfo}
           ydoc={connection.ydoc}
           provider={connection.provider}
           workspaceId={workspaceId}
+          tabId={activeTabId}
+          tabBar={tabBar}
+          tabExport={{
+            tabCount: tabs?.length || 1,
+            tabTitle: activeTab?.title,
+            loadTabs: loadTabsForExport,
+          }}
           onReconnect={connection.manager.reconnect}
         />
       )}

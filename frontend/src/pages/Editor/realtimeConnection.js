@@ -102,7 +102,9 @@ export const createRealtimeConnection = ({
       publish(
         'blocked',
         event.code === 4004
-          ? 'Tài liệu đã bị xóa. Kết nối cộng tác đã đóng.'
+          ? event.reason === 'tab-deleted'
+            ? 'Tab này đã bị xóa. Kết nối cộng tác đã đóng.'
+            : 'Tài liệu đã bị xóa. Kết nối cộng tác đã đóng.'
           : event.reason === 'session-revoked'
             ? 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.'
             : event.reason === 'workspace-deleted'

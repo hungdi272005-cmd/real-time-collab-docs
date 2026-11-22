@@ -19,6 +19,7 @@ Authorization: Bearer <JWT_TOKEN>
 - [Workspace API](./workspace-api.md)
 - [Member API](./member-api.md)
 - [Document API](./document-api.md)
+- [Tab trong tài liệu (API, realtime, migration, xuất file)](./document-tabs.md)
 - [Comment API và testcase](./comment-api.md)
 - [Lưu và khôi phục nội dung realtime](./document-persistence.md)
 - [Kết nối lại realtime và testcase](./realtime-reconnection.md)

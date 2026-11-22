@@ -139,9 +139,14 @@ export default function EditorToolbar({
   disabled,
   canExport,
   documentTitle,
+  tabExport = { tabCount: 1 },
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('pdf');
+  const [exportScope, setExportScope] = useState('tab');
+  const [exporting, setExporting] = useState(false);
+  const multipleTabs = tabExport.tabCount > 1;
+  const scope = multipleTabs ? exportScope : 'tab';
   const [tableOpen, setTableOpen] = useState(false);
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
@@ -420,15 +425,47 @@ export default function EditorToolbar({
             <option value="md">Markdown</option>
             <option value="txt">TXT</option>
           </select>
+          {/* Luôn hiển thị (khóa khi chỉ có một tab) để thanh công cụ không
+              xô lệch khi thêm hoặc xóa tab. */}
+          <select
+            className="sync-editor-export-scope"
+            aria-label="Phạm vi xuất tài liệu"
+            title={
+              !multipleTabs
+                ? 'Tài liệu chỉ có một tab'
+                : scope === 'all'
+                  ? `Mỗi tab là một mục có tiêu đề riêng theo thứ tự tab${exportFormat === 'pdf' ? ' và bắt đầu ở trang mới' : ''}.`
+                  : 'Chỉ xuất tab đang mở'
+            }
+            value={scope}
+            disabled={!canExport || exporting || !multipleTabs}
+            onChange={(event) => setExportScope(event.target.value)}
+          >
+            <option value="tab">Tab hiện tại</option>
+            <option value="all">Tất cả tab</option>
+          </select>
           <button
             type="button"
-            className="sync-editor-export-button"
-            disabled={!canExport}
-            onClick={() => {
-              if (canExport)
-                void exportDocument(editor, documentTitle, exportFormat);
+            className={`sync-editor-export-button${exporting ? ' is-busy' : ''}`}
+            aria-busy={exporting}
+            title={exporting ? 'Đang xuất...' : undefined}
+            disabled={!canExport || exporting}
+            onClick={async () => {
+              if (!canExport || exporting) return;
+              setExporting(true);
+              try {
+                await exportDocument(editor, documentTitle, exportFormat, {
+                  scope,
+                  tabTitle: tabExport.tabTitle,
+                  tabCount: tabExport.tabCount,
+                  loadTabs: tabExport.loadTabs,
+                });
+              } finally {
+                setExporting(false);
+              }
             }}
           >
+            {/* Giữ nguyên chữ khi đang xuất để nút không đổi độ rộng. */}
             Xuất {exportFormat.toUpperCase()}
           </button>
           {exportFormat === 'md' && (

@@ -16,10 +16,11 @@ export const documentApi = {
     ),
   createDocument: (workspaceId, data) =>
     axiosClient.post(`/workspaces/${workspaceId}/documents`, data),
-  getYjsTicket: (workspaceId, documentId, config) =>
+  // Mỗi vé chỉ mở được đúng một tab.
+  getYjsTicket: (workspaceId, documentId, config, tabId) =>
     axiosClient.post(
       `/workspaces/${workspaceId}/documents/${documentId}/yjs-ticket`,
-      undefined,
+      tabId ? { tabId } : undefined,
       config
     ),
 };

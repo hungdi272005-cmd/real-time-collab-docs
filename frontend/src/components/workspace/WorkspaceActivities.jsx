@@ -9,6 +9,9 @@ const actions = {
   CREATED_DOCUMENT: 'đã tạo tài liệu',
   RENAMED_DOCUMENT: 'đã đổi tên tài liệu',
   DELETED_DOCUMENT: 'đã xóa tài liệu',
+  CREATED_TAB: 'đã tạo tab',
+  RENAMED_TAB: 'đã đổi tên tab',
+  DELETED_TAB: 'đã xóa tab',
   INVITED_MEMBER: 'đã mời thành viên',
   REINVITED_MEMBER: 'đã mời lại thành viên',
   UPDATED_MEMBER_ROLE: 'đã thay đổi vai trò thành viên',
@@ -76,9 +79,17 @@ export default function WorkspaceActivities({ workspaceId }) {
                       'Người dùng không còn tồn tại'}
                   </strong>{' '}
                   {actions[activity.action] || activity.action}
+                  {activity.targetTitle && <> “{activity.targetTitle}”</>}
                 </span>
-                {activity.targetId && (
-                  <small>ID đối tượng: {activity.targetId}</small>
+                {activity.documentId ? (
+                  <small>
+                    ID tài liệu: {activity.documentId} · ID tab:{' '}
+                    {activity.targetId}
+                  </small>
+                ) : (
+                  activity.targetId && (
+                    <small>ID đối tượng: {activity.targetId}</small>
+                  )
                 )}
               </div>
               <time dateTime={activity.createdAt}>

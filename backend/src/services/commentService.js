@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import Comment from '../models/Comment.js';
-import Document from '../models/Document.js';
 import { createAppError } from '../utils/controllerError.js';
+import { resolveActiveTab } from './documentTabService.js';
 
 const text = (value) => {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 2000)
@@ -34,18 +34,22 @@ const position = (value) => {
     assoc: value.assoc || 0,
   };
 };
-export const ensureCommentDocument = async (workspaceId, documentId) => {
+// Bình luận thuộc một tab còn hoạt động. tabId bỏ trống = tab mặc định
+// (_id = documentId), đúng với dữ liệu và client có từ trước khi có tab.
+export const ensureCommentTab = async (workspaceId, documentId, tabId) => {
   if (!mongoose.isValidObjectId(documentId))
     throw createAppError('documentId không hợp lệ', 400);
-  if (
-    !(await Document.exists({
-      _id: documentId,
-      workspaceId,
-      isDeleted: { $ne: true },
-    }))
-  )
-    throw createAppError('Không tìm thấy tài liệu', 404);
+  const { tab } = await resolveActiveTab(
+    workspaceId,
+    documentId,
+    tabId || documentId
+  );
+  return tab;
 };
+const tabFilter = (tab) =>
+  String(tab._id) === String(tab.documentId)
+    ? { $or: [{ tabId: tab._id }, { tabId: { $exists: false } }] }
+    : { tabId: tab._id };
 const populated = (query) =>
   query
     .populate('authorId', 'name email')
@@ -55,14 +59,15 @@ const response = (comment) => {
   result.replies = result.replies.filter((reply) => !reply.isDeleted);
   return result;
 };
-export const listComments = async (workspaceId, documentId, before) => {
-  await ensureCommentDocument(workspaceId, documentId);
+export const listComments = async (workspaceId, documentId, before, tabId) => {
+  const tab = await ensureCommentTab(workspaceId, documentId, tabId);
   if (before && !mongoose.isValidObjectId(before))
     throw createAppError('Cursor không hợp lệ', 400);
   const comments = await populated(
     Comment.find({
       workspaceId,
       documentId,
+      ...tabFilter(tab),
       isDeleted: { $ne: true },
       ...(before ? { _id: { $lt: before } } : {}),
     })
@@ -79,10 +84,11 @@ export const listComments = async (workspaceId, documentId, before) => {
 export const createComment = async (workspaceId, documentId, userId, body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw createAppError('Dữ liệu bình luận không hợp lệ', 400);
-  await ensureCommentDocument(workspaceId, documentId);
+  const tab = await ensureCommentTab(workspaceId, documentId, body.tabId);
   const comment = await Comment.create({
     workspaceId,
     documentId,
+    tabId: tab._id,
     authorId: userId,
     body: text(body.body),
     quote: text(body.quote),
@@ -103,7 +109,8 @@ export const changeComment = async (
   body = {},
   replyId
 ) => {
-  await ensureCommentDocument(workspaceId, documentId);
+  if (!mongoose.isValidObjectId(documentId))
+    throw createAppError('documentId không hợp lệ', 400);
   if (
     !mongoose.isValidObjectId(commentId) ||
     (replyId && !mongoose.isValidObjectId(replyId))
@@ -116,6 +123,8 @@ export const changeComment = async (
     isDeleted: { $ne: true },
   });
   if (!comment) throw createAppError('Không tìm thấy bình luận', 404);
+  // Bình luận của tab đã xóa mềm bị ẩn và không sửa được.
+  await ensureCommentTab(workspaceId, documentId, comment.tabId);
   const own = String(comment.authorId) === String(userId);
   let update;
   let filter = { _id: comment._id, isDeleted: { $ne: true } };
