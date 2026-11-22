@@ -8,6 +8,7 @@ export default function CommentPanel({
   editor,
   workspaceId,
   documentId,
+  tabId,
   role,
   connected,
 }) {
@@ -36,7 +37,8 @@ export default function CommentPanel({
           workspaceId,
           documentId,
           cursor,
-          controller.signal
+          controller.signal,
+          tabId
         );
         if (!controller.signal.aborted) {
           setThreads(data.comments);
@@ -58,7 +60,7 @@ export default function CommentPanel({
       controller.abort();
       clearInterval(timer);
     };
-  }, [workspaceId, documentId, connected, reload, cursor]);
+  }, [workspaceId, documentId, tabId, connected, reload, cursor]);
   useEffect(() => {
     if (!editor) return;
     editor.commands.setCommentThreads(threads);
@@ -139,7 +141,11 @@ export default function CommentPanel({
             void mutate(() =>
               editId
                 ? commentApi.update(workspaceId, documentId, editId, { body })
-                : commentApi.create(workspaceId, documentId, { ...draft, body })
+                : commentApi.create(workspaceId, documentId, {
+                    ...draft,
+                    body,
+                    tabId,
+                  })
             );
           }}
         >

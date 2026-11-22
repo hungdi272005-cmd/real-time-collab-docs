@@ -173,6 +173,7 @@ test('server revocation or deletion stops retries immediately', async () => {
   for (const event of [
     { code: 4003, reason: 'access-revoked' },
     { code: 4004, reason: 'document-deleted' },
+    { code: 4004, reason: 'tab-deleted' },
   ]) {
     let calls = 0;
     const { provider, manager } = setup(async () => ({
@@ -183,6 +184,8 @@ test('server revocation or deletion stops retries immediately', async () => {
       await waitUntil(() => provider.tickets.length === 1);
       provider.emit('connection-close', event);
       assert.equal(manager.getSnapshot().phase, 'blocked');
+      if (event.reason === 'tab-deleted')
+        assert.match(manager.getSnapshot().message, /Tab này đã bị xóa/);
       await new Promise((resolve) => setTimeout(resolve, 40));
       assert.equal(calls, 1);
       assert.equal(provider.wsconnected, false);

@@ -24,6 +24,12 @@ const commentSchema = new mongoose.Schema(
       ref: 'Document',
       required: true,
     },
+    // Mốc bình luận là vị trí Yjs, chỉ có nghĩa trong đúng tab đã tạo nó.
+    // Bình luận cũ chưa có tabId thuộc tab mặc định (_id = documentId).
+    tabId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DocumentTab',
+    },
     authorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -44,4 +50,5 @@ const commentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 commentSchema.index({ documentId: 1, isDeleted: 1, _id: -1 });
+commentSchema.index({ tabId: 1, isDeleted: 1, _id: -1 });
 export default mongoose.model('Comment', commentSchema);

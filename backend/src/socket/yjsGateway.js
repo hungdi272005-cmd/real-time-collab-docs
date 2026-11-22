@@ -7,8 +7,10 @@ import {
 } from '../services/realtimeAuthorization.js';
 import { setupDocumentConnection } from '../utils/readOnlyYjsConnection.js';
 import { createDocumentPersistence } from '../services/documentPersistence.js';
+import { realtimeEvents, TABS_CHANGED } from '../services/realtimeEvents.js';
 
 const require = createRequire(import.meta.url);
+const encoding = require('lib0/encoding');
 const {
   docs,
   getYDoc,
@@ -17,8 +19,32 @@ const {
 } = require('y-websocket/bin/utils');
 let activeGateway = false;
 
-const getDocumentIdFromRoom = (roomName) =>
-  /^document:([a-f\d]{24})$/i.exec(roomName)?.[1] || null;
+// Thông báo danh sách tab đã đổi (số 4 đã dùng cho trạng thái lưu).
+export const TABS_MESSAGE = 5;
+
+// Phòng của một tab: document:<documentId>:tab:<tabId>. Tên cũ
+// document:<documentId> là tab mặc định (tabId = documentId) và được quy về
+// cùng một tên để không bao giờ có hai Y.Doc cho cùng một tab.
+export const parseRoomName = (roomName) => {
+  const match = /^document:([a-f\d]{24})(?::tab:([a-f\d]{24}))?$/i.exec(
+    roomName
+  );
+  if (!match) return null;
+  const documentId = match[1].toLowerCase();
+  const tabId = (match[2] || match[1]).toLowerCase();
+  return {
+    documentId,
+    tabId,
+    roomName: `document:${documentId}:tab:${tabId}`,
+  };
+};
+
+const encodeTabsMessage = (payload) => {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, TABS_MESSAGE);
+  encoding.writeVarString(encoder, JSON.stringify({ version: 1, ...payload }));
+  return encoding.toUint8Array(encoder);
+};
 
 export const rejectUpgrade = (socket, statusCode, statusText) => {
   if (socket.destroyed || socket.writableEnded) return;
@@ -48,9 +74,9 @@ export const createYjsGateway = ({
   let closePromise;
 
   setContentInitializor((ydoc) => {
-    const documentId = getDocumentIdFromRoom(ydoc.name);
-    if (!documentId) throw new Error('Invalid Yjs room name');
-    const initialization = persistence.bind(documentId, ydoc);
+    const room = parseRoomName(ydoc.name);
+    if (!room) throw new Error('Invalid Yjs room name');
+    const initialization = persistence.bind(room.tabId, ydoc);
     initializations.add(initialization);
     return initialization.finally(() => initializations.delete(initialization));
   });
@@ -58,9 +84,26 @@ export const createYjsGateway = ({
     provider: null,
     bindState: () => {},
     // Wait for the final Mongo snapshot before y-websocket releases the room.
-    writeState: (roomName) =>
-      persistence.close(getDocumentIdFromRoom(roomName)),
+    writeState: (roomName) => persistence.close(parseRoomName(roomName).tabId),
   });
+
+  // Báo cho mọi người đang mở bất kỳ tab nào của tài liệu tải lại danh sách
+  // tab. Người đang ở tab vừa bị xóa bị đóng kết nối ngay, không chờ guard.
+  const onTabsChanged = ({ documentId, deletedTabId }) => {
+    const message = encodeTabsMessage({ deletedTabId });
+    docs.forEach((ydoc, roomName) => {
+      const room = parseRoomName(roomName);
+      if (room?.documentId !== documentId) return;
+      ydoc.conns?.forEach((_clients, socket) => {
+        if (socket.readyState !== 1) return;
+        socket.send(message, (error) => {
+          if (error) socket.terminate();
+        });
+        if (room.tabId === deletedTabId) socket.close(4004, 'tab-deleted');
+      });
+    });
+  };
+  realtimeEvents.on(TABS_CHANGED, onTabsChanged);
 
   const authorizeConnection = async (request, roomName) => {
     const ticket = new URL(request.url, 'http://localhost').searchParams.get(
@@ -80,11 +123,13 @@ export const createYjsGateway = ({
       return false;
     }
 
-    const documentId = getDocumentIdFromRoom(roomName);
+    const room = parseRoomName(roomName);
     if (
-      !documentId ||
+      !room ||
       claims.purpose !== 'yjs-connect' ||
-      claims.documentId !== documentId ||
+      String(claims.documentId).toLowerCase() !== room.documentId ||
+      // Vé cũ không có tabId chỉ mở được tab mặc định.
+      String(claims.tabId ?? claims.documentId).toLowerCase() !== room.tabId ||
       !claims.workspaceId ||
       !claims.sub
     ) {
@@ -92,7 +137,8 @@ export const createYjsGateway = ({
     }
 
     const identity = {
-      documentId,
+      documentId: room.documentId,
+      tabId: room.tabId,
       workspaceId: claims.workspaceId,
       userId: claims.sub,
       sessionVersion: claims.sessionVersion ?? 0,
@@ -117,17 +163,19 @@ export const createYjsGateway = ({
       rejectUpgrade(socket, 503, 'Service Unavailable');
       return;
     }
-    let roomName;
+    let requestedRoom;
     try {
-      roomName = decodeURIComponent(pathname.slice(path.length));
+      requestedRoom = decodeURIComponent(pathname.slice(path.length));
     } catch {
       rejectUpgrade(socket, 400, 'Bad Request');
       return;
     }
-    if (!getDocumentIdFromRoom(roomName)) {
+    const room = parseRoomName(requestedRoom);
+    if (!room) {
       rejectUpgrade(socket, 400, 'Bad Request');
       return;
     }
+    const { roomName } = room;
     pendingSockets.add(socket);
     const onError = () => socket.destroy();
     socket.on('error', onError);
@@ -180,7 +228,7 @@ export const createYjsGateway = ({
               role: currentAccess.role,
               authorize: () => authorize(authorized.identity),
             });
-            persistence.sendStatus(getDocumentIdFromRoom(roomName), webSocket);
+            persistence.sendStatus(room.tabId, webSocket);
           });
         })
         .catch((error) => {
@@ -201,6 +249,7 @@ export const createYjsGateway = ({
     close() {
       if (!closePromise) {
         shuttingDown = true;
+        realtimeEvents.off(TABS_CHANGED, onTabsChanged);
         // Reject in-progress handshakes before waiting for their database work.
         pendingSockets.forEach((socket) =>
           rejectUpgrade(socket, 503, 'Service Unavailable')

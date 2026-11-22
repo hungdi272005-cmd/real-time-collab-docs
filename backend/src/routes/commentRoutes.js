@@ -24,7 +24,8 @@ router.get(
       await listComments(
         req.params.workspaceId,
         req.params.documentId,
-        req.query.before
+        req.query.before,
+        req.query.tabId
       )
     )
   )
