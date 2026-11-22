@@ -33,6 +33,20 @@ const icons = {
     <path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1m3.1 6a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" />
   ),
   'Chèn bảng': <path d="M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14" />,
+  'Chèn ảnh': (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8.5" cy="9" r="1.5" />
+      <path d="m21 15-5-5L5 20" />
+    </>
+  ),
+  'Xóa ảnh': <path d="M5 5l14 14M19 5 5 19" />,
+  'Tìm kiếm': (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m16 16 4 4" />
+    </>
+  ),
   'Căn trái': <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />,
   'Căn giữa': <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />,
   'Căn phải': <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />,

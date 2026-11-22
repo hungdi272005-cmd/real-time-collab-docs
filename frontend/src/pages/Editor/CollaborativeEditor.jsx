@@ -24,6 +24,7 @@ import {
   Superscript,
   ParagraphFormat,
   tableExtensions,
+  Image,
 } from './editorExtensions';
 import {
   collectParticipants,
@@ -82,6 +83,7 @@ const ConnectedEditor = ({
       Superscript,
       ParagraphFormat,
       ...tableExtensions,
+      Image,
       Pagination,
       EditorShortcuts,
       CommentHighlights,

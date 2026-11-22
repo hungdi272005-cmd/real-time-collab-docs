@@ -3,6 +3,8 @@ import { useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
 import EditorTableDialog from './EditorTableDialog';
+import EditorImageDialog from './EditorImageDialog';
+import SearchReplacePanel from './SearchReplacePanel';
 import ToolbarIcon from './ToolbarIcon';
 import { exportDocument } from './documentExport';
 
@@ -131,6 +133,8 @@ const selectToolbarState = ({ editor }) => {
     lineHeight: blockAttributes.lineHeight || '1.75',
     paragraphSpacing: blockAttributes.paragraphSpacing || '12',
     indentLevel: Number(blockAttributes.indentLevel || 0),
+    imageSelected: editor.isActive('image'),
+    imageWidth: editor.getAttributes('image').width || 100,
   };
 };
 
@@ -143,6 +147,9 @@ export default function EditorToolbar({
   const [linkOpen, setLinkOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('pdf');
   const [tableOpen, setTableOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [zoom, setZoom] = useState('1');
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   useEffect(() => {
@@ -211,6 +218,14 @@ export default function EditorToolbar({
   };
   const closeTable = () => {
     setTableOpen(false);
+    editor.commands.focus();
+  };
+  const closeImage = () => {
+    setImageOpen(false);
+    editor.commands.focus();
+  };
+  const closeSearch = () => {
+    setSearchOpen(false);
     editor.commands.focus();
   };
   const runTableAction = (command) => {
@@ -402,6 +417,68 @@ export default function EditorToolbar({
             state.inTable
           )}
         </div>
+        <div className="sync-editor-toolgroup" aria-label="Ảnh trong tài liệu">
+          {button('Chèn ảnh', () => setImageOpen(true))}
+          {state.imageSelected && (
+            <>
+              <select
+                aria-label="Chiều rộng ảnh"
+                value={state.imageWidth}
+                disabled={disabled}
+                onChange={(event) =>
+                  editor
+                    .chain()
+                    .focus()
+                    .updateAttributes('image', {
+                      width: Number(event.target.value),
+                    })
+                    .run()
+                }
+              >
+                {[25, 50, 75, 100].map((width) => (
+                  <option key={width} value={width}>
+                    {width}%
+                  </option>
+                ))}
+              </select>
+              {button(
+                'Xóa ảnh',
+                run((chain) => chain.deleteSelection())
+              )}
+            </>
+          )}
+        </div>
+        <div className="sync-editor-toolgroup" aria-label="Tìm và phóng to">
+          <button
+            type="button"
+            aria-label="Tìm kiếm và thay thế"
+            title="Tìm kiếm và thay thế (Ctrl/⌘ + F)"
+            aria-expanded={searchOpen}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setSearchOpen((open) => !open)}
+          >
+            <ToolbarIcon label="Tìm kiếm" />
+          </button>
+          <select
+            aria-label="Thu phóng trang"
+            title="Thu phóng trang"
+            value={zoom}
+            onChange={(event) => {
+              setZoom(event.target.value);
+              editor.view.dom.style.setProperty(
+                '--editor-zoom',
+                event.target.value
+              );
+            }}
+          >
+            <option value="0.75">75%</option>
+            <option value="0.9">90%</option>
+            <option value="1">100%</option>
+            <option value="1.1">110%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </div>
         <div className="sync-editor-toolgroup sync-editor-export-group">
           <label
             className="sync-editor-download-label"
@@ -479,6 +556,20 @@ export default function EditorToolbar({
           editor={editor}
           disabled={disabled}
           onClose={closeTable}
+        />
+      )}
+      {imageOpen && (
+        <EditorImageDialog
+          editor={editor}
+          disabled={disabled}
+          onClose={closeImage}
+        />
+      )}
+      {searchOpen && (
+        <SearchReplacePanel
+          editor={editor}
+          disabled={disabled}
+          onClose={closeSearch}
         />
       )}
       {linkOpen && (

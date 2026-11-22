@@ -331,6 +331,60 @@
   font-size: 11px;
   line-height: 1.35;
 }
+.sync-editor-search-panel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px;
+  border-bottom: 1px solid #334155;
+  background: #172235;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+.sync-editor-search-fields,
+.sync-editor-search-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sync-editor-search-fields label {
+  display: grid;
+  gap: 4px;
+}
+.sync-editor-search-fields input {
+  box-sizing: border-box;
+  width: min(230px, 42vw);
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  background: #0f172a;
+  color: #f8fafc;
+}
+.sync-editor-search-count {
+  min-width: 125px;
+  padding: 0 4px 9px;
+  color: #94a3b8;
+}
+.sync-editor-search-actions button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.sync-editor-search-actions button:hover:not(:disabled) {
+  border-color: #60a5fa;
+}
+.sync-editor-search-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .sync-editor-paper-area {
   padding: 24px 12px;
   overflow: auto;
@@ -358,6 +412,7 @@
   font-family: Arial, sans-serif;
   font-size: 15px;
   overflow-wrap: anywhere;
+  zoom: var(--editor-zoom, 1);
   --editor-page-height: 1123px;
   --editor-padding-top: 80px;
   --editor-padding-bottom: 80px;
@@ -476,6 +531,12 @@
   max-width: 100%;
   height: auto;
   object-fit: contain;
+  margin: 12px auto;
+  cursor: pointer;
+}
+.sync-editor-paper-area .tiptap img.ProseMirror-selectednode {
+  outline: 2px solid #3b82f6;
+  outline-offset: 3px;
 }
 .sync-editor-paper-area .tiptap tr {
   break-inside: avoid;
