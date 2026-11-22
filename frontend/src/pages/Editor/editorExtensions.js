@@ -1,4 +1,4 @@
-import { Extension, Mark, mergeAttributes } from '@tiptap/react';
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/react';
 import { Table, TableView } from '@tiptap/extension-table';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableHeader } from '@tiptap/extension-table-header';
@@ -119,6 +119,83 @@ const createScriptMark = (name, tag, oppositeName) =>
 
 export const Subscript = createScriptMark('subscript', 'sub', 'superscript');
 export const Superscript = createScriptMark('superscript', 'sup', 'subscript');
+
+const normalizeImageSource = (value) => {
+  if (typeof value !== 'string') return null;
+  if (/^data:image\/(?:png|jpeg|gif|webp);base64,[\da-z+/=]+$/i.test(value))
+    return value.length <= 3_000_000 ? value : null;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+export const Image = Node.create({
+  name: 'image',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  selectable: true,
+  addAttributes: () => ({
+    src: {
+      default: null,
+      parseHTML: (element) => normalizeImageSource(element.getAttribute('src')),
+    },
+    alt: {
+      default: '',
+      parseHTML: (element) => element.getAttribute('alt') || '',
+    },
+    title: {
+      default: null,
+      parseHTML: (element) => element.getAttribute('title'),
+    },
+    width: {
+      default: 100,
+      parseHTML: (element) => {
+        const value = Number.parseInt(element.getAttribute('data-width'), 10);
+        return value >= 10 && value <= 100 ? value : 100;
+      },
+      renderHTML: ({ width }) => {
+        const value = Math.min(100, Math.max(10, Number(width) || 100));
+        return {
+          'data-width': value,
+          style: `width: ${value}%; max-width: 100%`,
+        };
+      },
+    },
+  }),
+  parseHTML: () => [{ tag: 'img[src]' }],
+  renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes(HTMLAttributes)],
+  addCommands() {
+    return {
+      setImage:
+        (attributes) =>
+        ({ commands }) => {
+          const src = normalizeImageSource(attributes.src);
+          return src
+            ? commands.insertContent({
+                type: this.name,
+                attrs: { ...attributes, src },
+              })
+            : false;
+        },
+      updateImage:
+        (attributes) =>
+        ({ commands }) => {
+          const src = attributes.src
+            ? normalizeImageSource(attributes.src)
+            : undefined;
+          if (attributes.src && !src) return false;
+          return commands.updateAttributes(this.name, {
+            ...attributes,
+            ...(src ? { src } : {}),
+          });
+        },
+    };
+  },
+});
 
 const safeColor = (value) =>
   typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : null;

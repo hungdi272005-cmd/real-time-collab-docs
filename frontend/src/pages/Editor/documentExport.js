@@ -1,4 +1,11 @@
 const renderInline = (node) => {
+  if (node.type === 'image') {
+    const alt = String(node.attrs?.alt || '').replace(/[\[\]]/g, '\\$&');
+    const source = String(node.attrs?.src || '').replace(/[()\s]/g, (value) =>
+      encodeURIComponent(value)
+    );
+    return `![${alt}](${source})`;
+  }
   if (node.type !== 'text') {
     if (node.type === 'hardBreak') return '  \n';
     return (node.content || []).map(renderInline).join('');
@@ -36,6 +43,17 @@ const escapeHtml = (value) =>
 
 const renderHtmlNode = (node) => {
   if (node.type === 'hardBreak') return '<br>';
+  if (node.type === 'image') {
+    const source = node.attrs?.src || '';
+    if (
+      !/^(?:https?:\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(
+        source
+      )
+    )
+      return '';
+    const width = Math.min(100, Math.max(10, Number(node.attrs?.width) || 100));
+    return `<img src="${escapeHtml(source)}" alt="${escapeHtml(node.attrs?.alt || '')}" style="width:${width}%">`;
+  }
   if (node.type === 'text') {
     let value = escapeHtml(node.text || '');
     for (const mark of node.marks || []) {
@@ -151,6 +169,8 @@ const renderBlock = (node, depth = 0) => {
       return content;
     case 'paragraph':
       return `${inline}\n\n`;
+    case 'image':
+      return `${renderInline(node)}\n\n`;
     case 'heading': {
       const level = Math.min(6, Math.max(1, node.attrs?.level || 1));
       return `${'#'.repeat(level)} ${inline}\n\n`;
@@ -358,6 +378,9 @@ const renderTabDom = async (content) => {
       extensions.Subscript,
       extensions.Superscript,
       extensions.ParagraphFormat,
+      // Phải có đủ mọi node của schema, nếu không tab có node lạ (ví dụ ảnh)
+      // sẽ bị dựng thành trang trống mà không báo lỗi.
+      extensions.Image,
       ...extensions.tableExtensions,
     ],
   });

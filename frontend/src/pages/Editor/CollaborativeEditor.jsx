@@ -31,6 +31,7 @@ import {
   Superscript,
   ParagraphFormat,
   tableExtensions,
+  Image,
 } from './editorExtensions';
 import {
   collectParticipants,
@@ -44,6 +45,7 @@ import { createPersistenceTracker } from './documentPersistence';
 import { createRealtimeConnection } from './realtimeConnection';
 import CommentPanel from './CommentPanel';
 import { CommentHighlights } from './commentAnchors';
+import { SearchHighlights } from './SearchHighlights';
 import DocumentTabBar from './DocumentTabBar';
 import DeleteTabDialog, { shouldSkipDeleteTabConfirm } from './DeleteTabDialog';
 import WorkspaceDialog from '../../components/workspace/WorkspaceDialog';
@@ -74,6 +76,7 @@ const ConnectedEditor = ({
   const [synced, setSynced] = useState(provider.synced);
   const [hasSynced, setHasSynced] = useState(provider.synced);
   const [presence, setPresence] = useState([]);
+  const [commentsVisible, setCommentsVisible] = useState(true);
   const saveState = useSyncExternalStore(
     persistenceTracker.subscribe,
     persistenceTracker.getSnapshot
@@ -102,9 +105,11 @@ const ConnectedEditor = ({
       Superscript,
       ParagraphFormat,
       ...tableExtensions,
+      Image,
       Pagination,
       EditorShortcuts,
       CommentHighlights,
+      SearchHighlights,
       Collaboration.configure({ document: ydoc, field: 'prosemirror' }),
       CollaborationPresence.configure({ awareness: provider.awareness }),
     ],
@@ -193,14 +198,11 @@ const ConnectedEditor = ({
           <button
             className="wm-button"
             type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() =>
-              document
-                .querySelector('.comment-panel')
-                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
+            aria-expanded={commentsVisible}
+            aria-controls="sync-editor-comment-sidebar"
+            onClick={() => setCommentsVisible((visible) => !visible)}
           >
-            Bình luận
+            {commentsVisible ? 'Ẩn bình luận' : 'Hiện bình luận'}
           </button>
           <div className="sync-editor-status-group">
             <div
@@ -280,7 +282,9 @@ const ConnectedEditor = ({
           chỉ chủ nhóm và biên tập viên được chỉnh sửa.
         </div>
       )}
-      <div className="sync-editor-workspace">
+      <div
+        className={`sync-editor-workspace${commentsVisible ? '' : ' is-sidebar-hidden'}`}
+      >
         <div className="sync-editor-document-column">
           <div className="sync-editor-frame">
             {editor && (
@@ -313,14 +317,20 @@ const ConnectedEditor = ({
           )}
         </div>
         {editor && (
-          <CommentPanel
-            editor={editor}
-            workspaceId={workspaceId}
-            documentId={documentInfo.document._id}
-            tabId={tabId}
-            role={documentInfo.role}
-            connected={realtimeState.phase === 'connected'}
-          />
+          <aside
+            className="sync-editor-sidebar"
+            id="sync-editor-comment-sidebar"
+            hidden={!commentsVisible}
+          >
+            <CommentPanel
+              editor={editor}
+              workspaceId={workspaceId}
+              documentId={documentInfo.document._id}
+              tabId={tabId}
+              role={documentInfo.role}
+              connected={realtimeState.phase === 'connected'}
+            />
+          </aside>
         )}
       </div>
     </>
