@@ -458,14 +458,22 @@
 .sync-editor-page-break {
   display: block;
   box-sizing: border-box;
-  width: calc(100% + var(--editor-page-side) + var(--editor-page-side));
+  width: 100%;
   height: calc(
     var(--editor-padding-bottom) + var(--editor-page-gap) +
       var(--editor-padding-top)
   );
-  margin-left: calc(0px - var(--editor-page-side));
   background: transparent;
   pointer-events: none;
+}
+.sync-editor-page-break.is-table-row {
+  display: table-row;
+  width: auto;
+}
+.sync-editor-paper-area .tiptap .sync-editor-page-break.is-table-row td {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .sync-editor-paper-area .tiptap * {
   font-family: inherit;
