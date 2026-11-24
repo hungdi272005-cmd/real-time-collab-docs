@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
 import EditorTableDialog from './EditorTableDialog';
+import EditorImageDialog from './EditorImageDialog';
+import SearchReplacePanel from './SearchReplacePanel';
 import ToolbarIcon from './ToolbarIcon';
 import { exportDocument } from './documentExport';
 
@@ -131,6 +133,8 @@ const selectToolbarState = ({ editor }) => {
     lineHeight: blockAttributes.lineHeight || '1.75',
     paragraphSpacing: blockAttributes.paragraphSpacing || '12',
     indentLevel: Number(blockAttributes.indentLevel || 0),
+    imageSelected: editor.isActive('image'),
+    imageWidth: editor.getAttributes('image').width || 100,
   };
 };
 
@@ -139,12 +143,67 @@ export default function EditorToolbar({
   disabled,
   canExport,
   documentTitle,
+  workspaceId,
+  documentId,
+  tabExport = { tabCount: 1 },
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('pdf');
+  const [exportScope, setExportScope] = useState('tab');
+  const [exporting, setExporting] = useState(false);
+  const multipleTabs = tabExport.tabCount > 1;
+  const scope = multipleTabs ? exportScope : 'tab';
   const [tableOpen, setTableOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocus, setSearchFocus] = useState('query');
+  const searchInputRef = useRef(null);
+  const replacementInputRef = useRef(null);
+  const [zoom, setZoom] = useState('1');
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const openSearch = useCallback((field) => {
+    setSearchFocus(field);
+    setSearchOpen(true);
+    const input =
+      field === 'replacement'
+        ? replacementInputRef.current
+        : searchInputRef.current;
+    input?.focus();
+    input?.select();
+  }, []);
+  useEffect(() => {
+    if (!searchOpen) return;
+    const input =
+      searchFocus === 'replacement'
+        ? replacementInputRef.current
+        : searchInputRef.current;
+    input?.focus();
+    input?.select();
+  }, [searchOpen, searchFocus]);
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.target?.closest?.('[role="dialog"], dialog')
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key === 'f') {
+        event.preventDefault();
+        openSearch('query');
+      } else if (key === 'h' && !disabled && editor.isEditable) {
+        event.preventDefault();
+        openSearch('replacement');
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [disabled, editor, openSearch]);
   useEffect(() => {
     const openLink = () => setLinkOpen(true);
     editor.view.dom.addEventListener('syncdoc:open-link', openLink);
@@ -211,6 +270,15 @@ export default function EditorToolbar({
   };
   const closeTable = () => {
     setTableOpen(false);
+    editor.commands.focus();
+  };
+  const closeImage = () => {
+    setImageOpen(false);
+    editor.commands.focus();
+  };
+  const closeSearch = () => {
+    setSearchOpen(false);
+    editor.commands.setSearchHighlights({ query: '', activeIndex: -1 });
     editor.commands.focus();
   };
   const runTableAction = (command) => {
@@ -402,6 +470,77 @@ export default function EditorToolbar({
             state.inTable
           )}
         </div>
+        <div className="sync-editor-toolgroup" aria-label="Ảnh trong tài liệu">
+          {button('Chèn ảnh', () => setImageOpen(true))}
+          {state.imageSelected && (
+            <>
+              <select
+                aria-label="Chiều rộng ảnh"
+                value={state.imageWidth}
+                disabled={disabled}
+                onChange={(event) =>
+                  editor
+                    .chain()
+                    .focus()
+                    .updateAttributes('image', {
+                      width: Number(event.target.value),
+                    })
+                    .run()
+                }
+              >
+                {[25, 50, 75, 100].map((width) => (
+                  <option key={width} value={width}>
+                    {width}%
+                  </option>
+                ))}
+              </select>
+              {button('Xóa ảnh', () => {
+                if (!disabled && editor.isEditable && editor.isActive('image'))
+                  editor.commands.deleteSelection();
+              })}
+            </>
+          )}
+        </div>
+        <div
+          className="sync-editor-toolgroup sync-editor-search-zoom-group"
+          aria-label="Tìm và phóng to"
+        >
+          <button
+            type="button"
+            aria-label={disabled ? 'Tìm kiếm' : 'Tìm kiếm và thay thế'}
+            title={
+              disabled
+                ? 'Tìm kiếm (Ctrl/⌘ + F)'
+                : 'Tìm kiếm (Ctrl/⌘ + F); thay thế (Ctrl/⌘ + H)'
+            }
+            aria-keyshortcuts="Control+F Meta+F"
+            aria-controls={searchOpen ? 'sync-editor-search-panel' : undefined}
+            aria-expanded={searchOpen}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (searchOpen ? closeSearch() : openSearch('query'))}
+          >
+            <ToolbarIcon label="Tìm kiếm" />
+          </button>
+          <select
+            aria-label="Thu phóng trang"
+            title="Thu phóng trang"
+            value={zoom}
+            onChange={(event) => {
+              setZoom(event.target.value);
+              editor.view.dom.style.setProperty(
+                '--editor-zoom',
+                event.target.value
+              );
+            }}
+          >
+            <option value="0.75">75%</option>
+            <option value="0.9">90%</option>
+            <option value="1">100%</option>
+            <option value="1.1">110%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </div>
         <div className="sync-editor-toolgroup sync-editor-export-group">
           <label
             className="sync-editor-download-label"
@@ -420,15 +559,47 @@ export default function EditorToolbar({
             <option value="md">Markdown</option>
             <option value="txt">TXT</option>
           </select>
+          {/* Luôn hiển thị (khóa khi chỉ có một tab) để thanh công cụ không
+              xô lệch khi thêm hoặc xóa tab. */}
+          <select
+            className="sync-editor-export-scope"
+            aria-label="Phạm vi xuất tài liệu"
+            title={
+              !multipleTabs
+                ? 'Tài liệu chỉ có một tab'
+                : scope === 'all'
+                  ? `Mỗi tab là một mục có tiêu đề riêng theo thứ tự tab${exportFormat === 'pdf' ? ' và bắt đầu ở trang mới' : ''}.`
+                  : 'Chỉ xuất tab đang mở'
+            }
+            value={scope}
+            disabled={!canExport || exporting || !multipleTabs}
+            onChange={(event) => setExportScope(event.target.value)}
+          >
+            <option value="tab">Tab hiện tại</option>
+            <option value="all">Tất cả tab</option>
+          </select>
           <button
             type="button"
-            className="sync-editor-export-button"
-            disabled={!canExport}
-            onClick={() => {
-              if (canExport)
-                void exportDocument(editor, documentTitle, exportFormat);
+            className={`sync-editor-export-button${exporting ? ' is-busy' : ''}`}
+            aria-busy={exporting}
+            title={exporting ? 'Đang xuất...' : undefined}
+            disabled={!canExport || exporting}
+            onClick={async () => {
+              if (!canExport || exporting) return;
+              setExporting(true);
+              try {
+                await exportDocument(editor, documentTitle, exportFormat, {
+                  scope,
+                  tabTitle: tabExport.tabTitle,
+                  tabCount: tabExport.tabCount,
+                  loadTabs: tabExport.loadTabs,
+                });
+              } finally {
+                setExporting(false);
+              }
             }}
           >
+            {/* Giữ nguyên chữ khi đang xuất để nút không đổi độ rộng. */}
             Xuất {exportFormat.toUpperCase()}
           </button>
           {exportFormat === 'md' && (
@@ -479,6 +650,24 @@ export default function EditorToolbar({
           editor={editor}
           disabled={disabled}
           onClose={closeTable}
+        />
+      )}
+      {imageOpen && (
+        <EditorImageDialog
+          editor={editor}
+          disabled={disabled}
+          workspaceId={workspaceId}
+          documentId={documentId}
+          onClose={closeImage}
+        />
+      )}
+      {searchOpen && (
+        <SearchReplacePanel
+          editor={editor}
+          disabled={disabled}
+          searchInputRef={searchInputRef}
+          replacementInputRef={replacementInputRef}
+          onClose={closeSearch}
         />
       )}
       {linkOpen && (

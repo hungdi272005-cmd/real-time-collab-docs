@@ -39,6 +39,12 @@ const skipInTests = () => process.env.NODE_ENV === 'test';
 
 export const loginLimiter = createLoginLimiter({ skip: skipInTests });
 export const registerLimiter = createRegisterLimiter({ skip: skipInTests });
+export const googleAuthLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skip: skipInTests,
+  message: 'Đăng nhập Google quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+});
 export const createPasswordLimiter = (options = {}) =>
   createLimiter({
     windowMs: 15 * 60 * 1000,

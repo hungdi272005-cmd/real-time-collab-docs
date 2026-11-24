@@ -12,8 +12,92 @@ import {
   checkWorkspaceMember,
   requireRole,
 } from '../middleware/workspaceAuthorization.js';
+import {
+  getDocumentImage,
+  MAX_IMAGE_BYTES,
+  uploadDocumentImage,
+} from '../controllers/documentImageController.js';
 
 const router = express.Router({ mergeParams: true });
+
+/**
+ * @swagger
+ * /api/workspaces/{workspaceId}/documents/{documentId}/images:
+ *   post:
+ *     summary: Tải ảnh vào tài liệu (owner/editor)
+ *     tags: [Documents]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: workspaceId
+ *         required: true
+ *         schema: { type: string }
+ *       - in: path
+ *         name: documentId
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         image/png:
+ *           schema: { type: string, format: binary }
+ *         image/jpeg:
+ *           schema: { type: string, format: binary }
+ *         image/gif:
+ *           schema: { type: string, format: binary }
+ *         image/webp:
+ *           schema: { type: string, format: binary }
+ *     responses:
+ *       201: { description: Đã lưu ảnh và trả mã tham chiếu }
+ *       403: { description: Không có quyền tải ảnh }
+ *       413: { description: Ảnh vượt 2 MB }
+ *       415: { description: Loại tệp và nội dung không khớp }
+ */
+router.post(
+  '/:documentId/images',
+  authenticate,
+  checkWorkspaceMember,
+  requireRole(['owner', 'editor']),
+  express.raw({
+    type: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+    limit: MAX_IMAGE_BYTES,
+  }),
+  uploadDocumentImage
+);
+
+/**
+ * @swagger
+ * /api/workspaces/{workspaceId}/documents/{documentId}/images/{imageId}:
+ *   get:
+ *     summary: Xem ảnh trong tài liệu theo quyền workspace
+ *     tags: [Documents]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: workspaceId
+ *         required: true
+ *         schema: { type: string }
+ *       - in: path
+ *         name: documentId
+ *         required: true
+ *         schema: { type: string }
+ *       - in: path
+ *         name: imageId
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Nội dung ảnh }
+ *       403: { description: Không còn quyền xem }
+ *       404: { description: Tài liệu hoặc ảnh không tồn tại }
+ */
+router.get(
+  '/:documentId/images/:imageId',
+  authenticate,
+  checkWorkspaceMember,
+  getDocumentImage
+);
 
 /**
  * @swagger

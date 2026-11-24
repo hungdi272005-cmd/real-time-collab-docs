@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { migrateDocumentTabs } from './migrations/documentTabs.js';
 
 // Shared lifecycle for the unified server and the optional standalone Yjs runner.
 export const runServer = async ({
@@ -13,6 +14,13 @@ export const runServer = async ({
     throw new Error('MONGODB_URI is not configured');
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not configured');
   await mongoose.connect(process.env.MONGODB_URI);
+  // Phải xong trước khi nhận kết nối: index unique cũ chặn tab thứ hai.
+  try {
+    await migrateDocumentTabs();
+  } catch (error) {
+    await mongoose.disconnect();
+    throw error;
+  }
   let instance;
   try {
     instance = createServer();

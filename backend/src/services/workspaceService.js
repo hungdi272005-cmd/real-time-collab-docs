@@ -86,6 +86,9 @@ export const getWorkspaceActivities = async (workspaceId) => {
     user: activity.userId,
     action: activity.action,
     targetId: activity.targetId,
+    // Hoạt động trên tab: tài liệu chứa tab và tên tab lúc thao tác.
+    ...(activity.documentId ? { documentId: activity.documentId } : {}),
+    ...(activity.targetTitle ? { targetTitle: activity.targetTitle } : {}),
     createdAt: activity.createdAt,
   }));
 };

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { sessionMatches } from './authSession.js';
 import Document from '../models/Document.js';
+import DocumentTab from '../models/DocumentTab.js';
 import Workspace from '../models/Workspace.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
 const drains = new WeakMap();
@@ -50,6 +51,28 @@ const readDocument = createBatchedReader(async (keys) => {
     ])
   );
 });
+
+// key: tabId -> { documentId, isDeleted } của tab (không có nếu chưa tạo).
+const readTab = createBatchedReader(async (keys) => {
+  const tabs = await DocumentTab.find({ _id: { $in: keys } })
+    .select('_id documentId isDeleted')
+    .setOptions(QUERY_OPTIONS)
+    .lean();
+  return new Map(
+    tabs.map((tab) => [
+      String(tab._id),
+      {
+        documentId: String(tab.documentId),
+        isDeleted: tab.isDeleted === true,
+      },
+    ])
+  );
+});
+
+// Tab mặc định của tài liệu cũ (tabId = documentId) có thể chưa có bản ghi:
+// nó sẽ được tạo khi phòng khởi tạo. Mọi tab khác phải tồn tại và chưa xóa.
+export const isTabAvailable = (tab, tabId, documentId) =>
+  tab ? !tab.isDeleted && tab.documentId === documentId : tabId === documentId;
 
 // key: `${workspaceId}:${userId}` -> role của membership đang hoạt động.
 const readRole = createBatchedReader(async (keys) => {
@@ -104,26 +127,30 @@ const readUser = createBatchedReader(async (keys) => {
 
 export const getRealtimeAccess = async ({
   documentId,
+  tabId = documentId,
   workspaceId,
   userId,
   sessionVersion = 0,
 }) => {
-  if (![documentId, workspaceId, userId].every(mongoose.isValidObjectId))
+  if (![documentId, tabId, workspaceId, userId].every(mongoose.isValidObjectId))
     return { reason: 'access-revoked' };
   // ObjectId hợp lệ có thể viết hoa; database trả về dạng chữ thường.
-  const ids = [documentId, workspaceId, userId].map((id) =>
+  const ids = [documentId, workspaceId, userId, tabId].map((id) =>
     String(id).toLowerCase()
   );
-  const [exists, role, workspaceExists, user] = await Promise.all([
+  const [exists, role, workspaceExists, user, tab] = await Promise.all([
     readDocument(`${ids[0]}:${ids[1]}`),
     readRole(`${ids[1]}:${ids[2]}`),
     readWorkspace(ids[1]),
     readUser(ids[2]),
+    readTab(ids[3]),
   ]);
   if (!sessionMatches(user, sessionVersion))
     return { reason: 'session-revoked' };
   if (!workspaceExists) return { reason: 'workspace-deleted' };
   if (!exists) return { reason: 'document-deleted' };
+  if (!isTabAvailable(tab, ids[3], ids[0])) return { reason: 'tab-deleted' };
+  // Tab không có quyền riêng: luôn kế thừa vai trò trong workspace.
   return role ? { role } : { reason: 'access-revoked' };
 };
 
@@ -161,7 +188,9 @@ export const guardRealtimeMessages = (
       if (closed || socket.readyState !== 1) return false;
       if (!result?.role) {
         close(
-          result?.reason === 'document-deleted' ? 4004 : 4003,
+          ['document-deleted', 'tab-deleted'].includes(result?.reason)
+            ? 4004
+            : 4003,
           result?.reason || 'access-revoked'
         );
         return false;

@@ -3,6 +3,12 @@ import mongoose from 'mongoose';
 import Activity from '../models/Activity.js';
 import Document from '../models/Document.js';
 import { createAppError } from '../utils/controllerError.js';
+import {
+  createDefaultTab,
+  ensureDocumentTabs,
+  getTabs,
+  resolveActiveTab,
+} from './documentTabService.js';
 
 const documentQuery = (workspaceId, documentId) => ({
   _id: documentId,
@@ -40,10 +46,13 @@ export const getDocument = async (workspaceId, documentId, role) => {
     throw createAppError('Không tìm thấy tài liệu trong Workspace', 404);
   }
 
+  await ensureDocumentTabs(document);
   await document.populate('createdBy', 'name email');
+  const tabs = await getTabs(workspaceId, documentId);
 
   return {
     document,
+    tabs,
     role,
     isEditable: ['owner', 'editor'].includes(role),
   };
@@ -54,7 +63,8 @@ export const issueYjsTicket = async (
   documentId,
   userId,
   role,
-  sessionVersion = 0
+  sessionVersion = 0,
+  requestedTabId
 ) => {
   ensureValidDocumentId(documentId);
 
@@ -66,10 +76,13 @@ export const issueYjsTicket = async (
     throw createAppError('JWT_SECRET chưa được cấu hình', 500);
   }
 
-  const document = await findActiveDocument(workspaceId, documentId);
-  if (!document) {
-    throw createAppError('Không tìm thấy tài liệu trong Workspace', 404);
-  }
+  // Bỏ trống tabId: mở tab đầu tiên (client cũ chưa biết tới tab).
+  const { tab } = await resolveActiveTab(
+    workspaceId,
+    documentId,
+    requestedTabId
+  );
+  const tabId = String(tab._id);
 
   const ticket = jwt.sign(
     {
@@ -77,6 +90,7 @@ export const issueYjsTicket = async (
       sessionVersion,
       workspaceId,
       documentId,
+      tabId,
       role,
     },
     process.env.JWT_SECRET,
@@ -92,6 +106,8 @@ export const issueYjsTicket = async (
   return {
     ticket,
     expiresIn: 60,
+    tabId,
+    room: `document:${String(documentId).toLowerCase()}:tab:${tabId}`,
     role,
     isEditable: ['owner', 'editor'].includes(role),
   };
@@ -113,10 +129,17 @@ export const createDocument = async (workspaceId, userId, rawTitle) => {
     throw createAppError('Tên tài liệu không được để trống', 400);
   }
 
+  // Mọi tài liệu mới bắt đầu với một tab mặc định (_id = documentId). Tạo tab
+  // trước: nếu tạo tài liệu lỗi, tab mồ côi vô hại; ngược lại tài liệu có
+  // tabCount = 1 mà không có tab thì không bao giờ được tự sửa.
+  const _id = new mongoose.Types.ObjectId();
+  await createDefaultTab({ _id, workspaceId, createdBy: userId });
   const document = await Document.create({
+    _id,
     workspaceId,
     title,
     createdBy: userId,
+    tabCount: 1,
     isDeleted: false,
     deletedAt: null,
   });

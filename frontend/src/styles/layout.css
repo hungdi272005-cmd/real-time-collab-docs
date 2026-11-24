@@ -689,19 +689,11 @@
 }
 
 .sync-editor-page-break {
-  width: calc(100% + var(--editor-page-side) + var(--editor-page-side));
   height: calc(
     var(--editor-padding-bottom) + var(--editor-page-gap) +
       var(--editor-padding-top)
   );
-  margin-left: calc(0px - var(--editor-page-side));
-  background: linear-gradient(
-    to bottom,
-    var(--page-bg) 0 var(--editor-padding-bottom),
-    var(--page-gap) var(--editor-padding-bottom)
-      calc(100% - var(--editor-padding-top)),
-    var(--page-bg) calc(100% - var(--editor-padding-top)) 100%
-  ) !important;
+  background: transparent !important;
 }
 
 .sync-editor-paper-area .tiptap p {

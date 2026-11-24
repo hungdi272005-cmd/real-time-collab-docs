@@ -15,6 +15,7 @@ import WorkspaceMember from '../src/models/WorkspaceMember.js';
 import Document from '../src/models/Document.js';
 import DocumentState from '../src/models/DocumentState.js';
 import DocumentUpdate from '../src/models/DocumentUpdate.js';
+import DocumentTab from '../src/models/DocumentTab.js';
 import Message from '../src/models/Message.js';
 
 const require = createRequire(import.meta.url);
@@ -52,32 +53,40 @@ const start = async (options) => {
   base = `http://127.0.0.1:${instance.server.address().port}`;
 };
 const api = () => request(base);
-const ticket = async (role = 'owner') => {
+const ticket = async (role = 'owner', tabId) => {
   const response = await api()
     .post(`/api/workspaces/${workspace._id}/documents/${doc._id}/yjs-ticket`)
     .set('Authorization', `Bearer ${users[role].token}`)
+    .send(tabId ? { tabId } : undefined)
     .expect(200);
   return response.body.ticket;
 };
-const yjs = async (role = 'owner') => {
+const yjs = async (role = 'owner', tabId) => {
   const state = new Y.Doc();
   const provider = new WebsocketProvider(
     base.replace('http:', 'ws:') + '/yjs',
-    `document:${doc._id}`,
+    tabId ? `document:${doc._id}:tab:${tabId}` : `document:${doc._id}`,
     state,
     {
       connect: false,
       disableBc: true,
       WebSocketPolyfill: WebSocket,
-      params: { ticket: await ticket(role) },
+      params: { ticket: await ticket(role, tabId) },
     }
   );
   const statuses = [];
   const errors = [];
+  const tabEvents = [];
+  const closes = [];
   provider.messageHandlers[4] = (_encoder, decoder) =>
     statuses.push(JSON.parse(readVarString(decoder)));
+  provider.messageHandlers[5] = (_encoder, decoder) =>
+    tabEvents.push(JSON.parse(readVarString(decoder)));
   provider.on('connection-error', (error) => errors.push(error));
-  const client = { provider, state, statuses, errors };
+  provider.on('connection-close', (event) =>
+    closes.push({ code: event?.code, reason: String(event?.reason || '') })
+  );
+  const client = { provider, state, statuses, errors, tabEvents, closes };
   clients.push(client);
   provider.connect();
   await waitUntil(() => provider.synced && statuses.length > 0);
@@ -144,6 +153,7 @@ beforeEach(async () => {
     Document.deleteMany({}),
     DocumentState.deleteMany({}),
     DocumentUpdate.deleteMany({}),
+    DocumentTab.deleteMany({}),
     Message.deleteMany({}),
   ]);
   users = {};
@@ -430,4 +440,57 @@ test('health check is unavailable when Mongo disconnects', async () => {
     await mongoose.connect(mongoUri);
   }
   await api().get('/health').expect(200, { status: 'ok' });
+});
+
+test('each tab is a separate room; deleting a tab notifies and closes only its room', async () => {
+  await start();
+  const tabs = `/api/workspaces/${workspace._id}/documents/${doc._id}/tabs`;
+  const created = await api()
+    .post(tabs)
+    .set('Authorization', `Bearer ${users.owner.token}`)
+    .send({ title: 'Second' })
+    .expect(201);
+  const tabId = created.body.tab._id;
+  const main = await yjs();
+  const second = await yjs('owner', tabId);
+  const reader = await yjs('viewer', tabId);
+  expect(text(second)).not.toContain('Initial content');
+
+  const paragraph = new Y.XmlElement('paragraph');
+  paragraph.insert(0, [new Y.XmlText('Only in second tab')]);
+  second.state.getXmlFragment('prosemirror').insert(0, [paragraph]);
+  await waitUntil(() => saved(second) && text(reader).includes('Only in'));
+  expect(text(main)).not.toContain('Only in second tab');
+
+  // Vé của tab này không mở được phòng của tab khác.
+  const secondTicket = await ticket('owner', tabId);
+  expect(
+    await rejected(`/yjs/document:${doc._id}?ticket=${secondTicket}`)
+  ).toBe(403);
+
+  main.provider.shouldConnect = false;
+  second.provider.shouldConnect = false;
+  reader.provider.shouldConnect = false;
+  await api()
+    .delete(`${tabs}/${tabId}`)
+    .set('Authorization', `Bearer ${users.owner.token}`)
+    .expect(200);
+  await waitUntil(
+    () =>
+      main.tabEvents.length > 0 &&
+      second.closes.length > 0 &&
+      reader.closes.length > 0
+  );
+  expect(main.tabEvents.at(-1)).toEqual({ version: 1, deletedTabId: tabId });
+  expect(second.closes[0]).toEqual({ code: 4004, reason: 'tab-deleted' });
+  expect(reader.closes[0]).toEqual({ code: 4004, reason: 'tab-deleted' });
+  expect(main.closes).toHaveLength(0);
+  expect(main.provider.wsconnected).toBe(true);
+  expect(
+    await rejected(
+      `/yjs/document:${doc._id}:tab:${tabId}?ticket=${secondTicket}`
+    )
+  ).toBe(403);
+  const stored = await DocumentTab.findById(tabId);
+  expect(JSON.stringify(stored.content)).toContain('Only in second tab');
 });

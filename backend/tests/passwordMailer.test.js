@@ -3,8 +3,14 @@ import nodemailer from 'nodemailer';
 import { passwordMailer } from '../src/services/passwordMailer.js';
 
 const original = { ...process.env };
+const originalFetch = global.fetch;
+beforeEach(() => {
+  delete process.env.RESEND_API_KEY;
+  delete process.env.BREVO_API_KEY;
+});
 afterEach(() => {
   process.env = { ...original };
+  global.fetch = originalFetch;
   jest.restoreAllMocks();
 });
 
@@ -96,6 +102,7 @@ test('Brevo API sends reset email with api-key header and parsed sender', async 
 
 test('throws descriptive error when Resend or Brevo HTTP API fails', async () => {
   process.env.RESEND_API_KEY = 're_test_fail';
+  process.env.EMAIL_FROM = 'SyncDoc <no-reply@syncdoc.app>';
   process.env.PASSWORD_RESET_ORIGIN = 'https://app.test.invalid';
 
   global.fetch = jest.fn().mockResolvedValue({
@@ -106,7 +113,37 @@ test('throws descriptive error when Resend or Brevo HTTP API fails', async () =>
 
   await expect(
     passwordMailer.sendReset('user@test.invalid', 'token')
-  ).rejects.toThrow('Resend email failed: 403 Domain not verified');
+  ).rejects.toThrow('Resend email failed: HTTP 403');
+});
+
+test('API providers require a configured sender instead of using another provider domain', async () => {
+  delete process.env.EMAIL_FROM;
+  delete process.env.SMTP_FROM;
+  process.env.PASSWORD_RESET_ORIGIN = 'https://app.test.invalid';
+  global.fetch = jest.fn();
+
+  process.env.BREVO_API_KEY = 'xkeysib-test';
+  await expect(
+    passwordMailer.sendReset('user@test.invalid', 'token')
+  ).rejects.toThrow('Email sender not configured');
+
+  delete process.env.BREVO_API_KEY;
+  process.env.RESEND_API_KEY = 're_test';
+  await expect(
+    passwordMailer.sendReset('user@test.invalid', 'token')
+  ).rejects.toThrow('Email sender not configured');
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('Brevo failure reports only HTTP status, not provider response content', async () => {
+  process.env.BREVO_API_KEY = 'xkeysib-test';
+  process.env.EMAIL_FROM = 'Admin <admin@syncdoc.app>';
+  process.env.PASSWORD_RESET_ORIGIN = 'https://app.test.invalid';
+  global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 403 });
+
+  await expect(
+    passwordMailer.sendReset('user@test.invalid', 'token')
+  ).rejects.toThrow('Brevo email failed: HTTP 403');
 });
 
 test('throws when neither HTTPS API nor SMTP is configured', async () => {

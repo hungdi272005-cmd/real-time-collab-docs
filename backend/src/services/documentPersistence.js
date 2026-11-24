@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 import Document from '../models/Document.js';
+import DocumentTab from '../models/DocumentTab.js';
 import DocumentState from '../models/DocumentState.js';
 import DocumentUpdate from '../models/DocumentUpdate.js';
 import { editorSchema } from '../utils/editorSchema.js';
+import { ensureDocumentTabs } from './documentTabService.js';
 
 const require = createRequire(import.meta.url);
 const Y = require('yjs');
@@ -13,6 +15,44 @@ const {
 const encoding = require('lib0/encoding');
 export const PERSISTENCE_MESSAGE = 4;
 const RESTORE_ORIGIN = Symbol('mongo-restore');
+const EMPTY_CONTENT = { type: 'doc', content: [{ type: 'paragraph' }] };
+
+// Tab mặc định (_id = documentId) còn đọc được bản ghi Yjs cũ chưa có tabId,
+// nên server vẫn đúng kể cả khi migration chưa chạy xong.
+export const tabStorageFilter = (tabId, isDefault) =>
+  isDefault
+    ? {
+        $or: [{ tabId }, { documentId: tabId, tabId: { $exists: false } }],
+      }
+    : { tabId };
+
+// Tab đang hoạt động thuộc tài liệu đang hoạt động. Tài liệu cũ chưa có tab
+// được tạo tab mặc định ngay tại đây.
+const loadTab = async (tabId) => {
+  let tab = await DocumentTab.findById(tabId).select(
+    'documentId content isDeleted'
+  );
+  if (!tab) {
+    const legacy = await Document.findOne({
+      _id: tabId,
+      isDeleted: { $ne: true },
+    });
+    if (legacy) {
+      await ensureDocumentTabs(legacy);
+      tab = await DocumentTab.findById(tabId).select(
+        'documentId content isDeleted'
+      );
+    }
+  }
+  if (!tab || tab.isDeleted)
+    throw new Error('Document tab does not exist or has been deleted');
+  const document = await Document.findOne({
+    _id: tab.documentId,
+    isDeleted: { $ne: true },
+  }).select('content');
+  if (!document) throw new Error('Document does not exist or has been deleted');
+  return { tab, document, isDefault: String(tab._id) === String(document._id) };
+};
 
 export const encodePersistenceMessage = (status) => {
   const encoder = encoding.createEncoder();
@@ -35,8 +75,8 @@ export const createDocumentPersistence = ({
   snapshotIntervalMs = 30000,
   snapshotUpdateLimit = 100,
   onStatus = () => {},
-  onError = (error, documentId) =>
-    console.error(`Document persistence failed (${documentId}):`, error),
+  onError = (error, tabId) =>
+    console.error(`Document persistence failed (tab ${tabId}):`, error),
 } = {}) => {
   const rooms = new Map();
 
@@ -44,11 +84,11 @@ export const createDocumentPersistence = ({
     state.status = { version: 1, status, checkpoint, updatedAt: Date.now() };
     const message = encodePersistenceMessage(state.status);
     state.ydoc.conns?.forEach((_clients, socket) => send(socket, message));
-    onStatus(state.documentId, state.status);
+    onStatus(state.tabId, state.status);
   };
 
   const schedule = (state, delay) => {
-    if (state.timer || !rooms.has(state.documentId)) return;
+    if (state.timer || !rooms.has(state.tabId)) return;
     state.timer = setTimeout(() => {
       state.timer = null;
       void flush(state);
@@ -60,7 +100,7 @@ export const createDocumentPersistence = ({
     clearTimeout(state.timer);
     clearInterval(state.interval);
     state.ydoc.off('update', state.onUpdate);
-    rooms.delete(state.documentId);
+    rooms.delete(state.tabId);
   };
 
   const run = async (state) => {
@@ -88,6 +128,7 @@ export const createDocumentPersistence = ({
       if (batch.length) {
         const update = await DocumentUpdate.create({
           documentId: state.documentId,
+          tabId: state.tabId,
           updateData: Buffer.from(Y.mergeUpdates(batch)),
         });
         state.lastUpdateId = update._id;
@@ -98,21 +139,30 @@ export const createDocumentPersistence = ({
       if (compact) {
         const cutoff = state.lastUpdateId;
         await DocumentState.updateOne(
-          { documentId: state.documentId },
-          { snapshot },
+          state.storageFilter,
+          { documentId: state.documentId, tabId: state.tabId, snapshot },
           { upsert: true }
         );
-        const projection = await Document.updateOne(
-          { _id: state.documentId },
+        const projection = await DocumentTab.updateOne(
+          { _id: state.tabId },
           { content }
         );
         if (projection.matchedCount !== 1)
-          throw new Error('Document disappeared while saving content');
+          throw new Error('Document tab disappeared while saving content');
+        // Tab mặc định vẫn ghi Document.content cho các chỗ đọc kiểu cũ.
+        if (state.isDefault) {
+          const legacy = await Document.updateOne(
+            { _id: state.documentId },
+            { content }
+          );
+          if (legacy.matchedCount !== 1)
+            throw new Error('Document disappeared while saving content');
+        }
         // Never discard the update log until BOTH snapshot and JSON projection are durable.
         // The single writer per room prevents later batches from being included in this delete.
         if (cutoff)
           await DocumentUpdate.deleteMany({
-            documentId: state.documentId,
+            ...state.storageFilter,
             _id: { $lte: cutoff },
           });
         state.updatesSinceSnapshot = 0;
@@ -125,7 +175,7 @@ export const createDocumentPersistence = ({
       if (compact) state.snapshotDue = true;
       state.retries += 1;
       publish(state, 'error');
-      onError(error, state.documentId);
+      onError(error, state.tabId);
     } finally {
       if (
         !failed &&
@@ -158,23 +208,22 @@ export const createDocumentPersistence = ({
     return state.running;
   };
 
-  const bind = async (documentId, ydoc) => {
-    const previous = rooms.get(documentId);
+  // Mỗi tab là một phòng Yjs. Với tài liệu cũ, tabId = documentId.
+  const bind = async (rawTabId, ydoc) => {
+    const tabId = String(rawTabId).toLowerCase();
+    const previous = rooms.get(tabId);
     if (previous?.closing) await previous.closePromise;
     else if (previous) {
       if (previous.ydoc !== ydoc)
         throw new Error('Document already has an active persistence writer');
       return;
     }
-    const document = await Document.findOne({
-      _id: documentId,
-      isDeleted: { $ne: true },
-    }).select('content');
-    if (!document)
-      throw new Error('Document does not exist or has been deleted');
+    const { tab, document, isDefault } = await loadTab(tabId);
+    const documentId = String(document._id);
+    const storageFilter = tabStorageFilter(tab._id, isDefault);
     const [snapshot, updates] = await Promise.all([
-      DocumentState.findOne({ documentId }).select('snapshot'),
-      DocumentUpdate.find({ documentId })
+      DocumentState.findOne(storageFilter).select('snapshot'),
+      DocumentUpdate.find(storageFilter)
         .sort({ createdAt: 1, _id: 1 })
         .select('_id updateData'),
     ]);
@@ -184,7 +233,7 @@ export const createDocumentPersistence = ({
     if (!snapshot && updates.length === 0) {
       const initial = prosemirrorJSONToYDoc(
         editorSchema,
-        document.content || { type: 'doc', content: [{ type: 'paragraph' }] },
+        tab.content || (isDefault && document.content) || EMPTY_CONTENT,
         'prosemirror'
       );
       try {
@@ -193,6 +242,7 @@ export const createDocumentPersistence = ({
         updates.push(
           await DocumentUpdate.create({
             documentId,
+            tabId,
             updateData: Buffer.from(update),
           })
         );
@@ -202,6 +252,9 @@ export const createDocumentPersistence = ({
     }
     const state = {
       documentId,
+      tabId,
+      isDefault,
+      storageFilter,
       ydoc,
       pending: [],
       running: null,
@@ -220,7 +273,7 @@ export const createDocumentPersistence = ({
       state.pending.push(update);
       schedule(state, state.closing ? 0 : batchDelayMs);
     };
-    rooms.set(documentId, state);
+    rooms.set(tabId, state);
     ydoc.on('update', state.onUpdate);
     state.interval = setInterval(() => {
       if (state.updatesSinceSnapshot > 0) {
@@ -236,8 +289,8 @@ export const createDocumentPersistence = ({
     );
   };
 
-  const close = (documentId) => {
-    const state = rooms.get(documentId);
+  const close = (rawTabId) => {
+    const state = rooms.get(String(rawTabId).toLowerCase());
     if (!state) return Promise.resolve();
     if (!state.closing) {
       state.closing = true;
@@ -255,12 +308,12 @@ export const createDocumentPersistence = ({
     bind,
     close,
     closeAll: () => Promise.all([...rooms.keys()].map(close)),
-    sendStatus: (documentId, socket) => {
-      const state = rooms.get(documentId);
+    sendStatus: (rawTabId, socket) => {
+      const state = rooms.get(String(rawTabId).toLowerCase());
       if (state) send(socket, encodePersistenceMessage(state.status));
     },
-    flushNow: (documentId) => {
-      const state = rooms.get(documentId);
+    flushNow: (rawTabId) => {
+      const state = rooms.get(String(rawTabId).toLowerCase());
       if (!state) return Promise.resolve();
       clearTimeout(state.timer);
       state.timer = null;

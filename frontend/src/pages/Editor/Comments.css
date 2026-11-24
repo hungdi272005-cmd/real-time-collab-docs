@@ -4,6 +4,16 @@
   align-items: start;
   gap: 20px;
 }
+.sync-editor-workspace.is-sidebar-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sync-editor-sidebar {
+  min-width: 0;
+  align-self: stretch;
+}
+.sync-editor-sidebar[hidden] {
+  display: none;
+}
 .sync-editor-document-column {
   min-width: 0;
 }

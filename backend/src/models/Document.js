@@ -20,6 +20,9 @@ const documentSchema = new mongoose.Schema(
         content: [{ type: 'paragraph' }],
       }),
     },
+    // Số tab chưa xóa. Chỉ giảm có điều kiện (> 1) nên không bao giờ về 0.
+    // null nghĩa là tài liệu cũ chưa khởi tạo tab.
+    tabCount: { type: Number, default: null },
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null },
   },
