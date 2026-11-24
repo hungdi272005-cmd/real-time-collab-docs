@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { TextSelection } from '@tiptap/pm/state';
 import { findTextMatches } from './searchUtils';
 
-export default function SearchReplacePanel({ editor, disabled, onClose }) {
+export default function SearchReplacePanel({
+  editor,
+  disabled,
+  searchInputRef,
+  replacementInputRef,
+  onClose,
+}) {
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
   const [matches, setMatches] = useState([]);
@@ -18,8 +24,11 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
 
   useEffect(() => {
     refresh();
-    editor.on('transaction', refresh);
-    return () => editor.off('transaction', refresh);
+    const refreshOnEdit = ({ transaction }) => {
+      if (transaction.docChanged) refresh();
+    };
+    editor.on('transaction', refreshOnEdit);
+    return () => editor.off('transaction', refreshOnEdit);
   }, [editor, refresh]);
 
   useEffect(() => {
@@ -32,19 +41,45 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
     [editor]
   );
 
-  const selectMatch = (index) => {
-    if (!matches.length) return;
-    const nextIndex = (index + matches.length) % matches.length;
-    const match = matches[nextIndex];
-    editor.view.dispatch(
-      editor.state.tr
-        .setSelection(
-          TextSelection.create(editor.state.doc, match.from, match.to)
-        )
-        .scrollIntoView()
-    );
-    setActiveIndex(nextIndex);
-  };
+  const selectMatch = useCallback(
+    (index) => {
+      if (!matches.length) return;
+      const nextIndex = (index + matches.length) % matches.length;
+      const match = matches[nextIndex];
+      editor.view.dispatch(
+        editor.state.tr
+          .setSelection(
+            TextSelection.create(editor.state.doc, match.from, match.to)
+          )
+          .scrollIntoView()
+      );
+      setActiveIndex(nextIndex);
+    },
+    [editor, matches]
+  );
+
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.target?.closest?.('[role="dialog"], dialog')
+      )
+        return;
+      if (event.key === 'F3') {
+        event.preventDefault();
+        selectMatch(activeIndex + (event.shiftKey ? -1 : 1));
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [activeIndex, onClose, selectMatch]);
 
   const replaceCurrent = () => {
     if (disabled || activeIndex < 0 || !matches[activeIndex]) return;
@@ -67,19 +102,20 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
     if (event.key === 'Enter') {
       event.preventDefault();
       selectMatch(activeIndex + (event.shiftKey ? -1 : 1));
-    } else if (event.key === 'Escape') onClose();
+    }
   };
 
   return (
     <section
+      id="sync-editor-search-panel"
       className="sync-editor-search-panel"
-      aria-label="Tìm kiếm và thay thế"
+      aria-label={disabled ? 'Tìm kiếm' : 'Tìm kiếm và thay thế'}
     >
       <div className="sync-editor-search-fields">
         <label>
           Tìm
           <input
-            autoFocus
+            ref={searchInputRef}
             type="search"
             value={query}
             onChange={(event) => {
@@ -90,15 +126,18 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
             placeholder="Tìm trong tài liệu"
           />
         </label>
-        <label>
-          Thay bằng
-          <input
-            value={replacement}
-            onChange={(event) => setReplacement(event.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="Văn bản thay thế"
-          />
-        </label>
+        {!disabled && (
+          <label>
+            Thay bằng
+            <input
+              ref={replacementInputRef}
+              value={replacement}
+              onChange={(event) => setReplacement(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
+              placeholder="Văn bản thay thế"
+            />
+          </label>
+        )}
         <span className="sync-editor-search-count" role="status">
           {matches.length
             ? `${activeIndex + 1} / ${matches.length}`
@@ -111,6 +150,7 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
         <button
           type="button"
           disabled={!matches.length}
+          title="Kết quả trước (Shift + F3)"
           onClick={() => selectMatch(activeIndex - 1)}
         >
           Trước
@@ -118,24 +158,29 @@ export default function SearchReplacePanel({ editor, disabled, onClose }) {
         <button
           type="button"
           disabled={!matches.length}
+          title="Kết quả tiếp theo (F3)"
           onClick={() => selectMatch(activeIndex + 1)}
         >
           Tiếp
         </button>
-        <button
-          type="button"
-          disabled={disabled || activeIndex < 0}
-          onClick={replaceCurrent}
-        >
-          Thay thế
-        </button>
-        <button
-          type="button"
-          disabled={disabled || !matches.length}
-          onClick={replaceAll}
-        >
-          Thay tất cả
-        </button>
+        {!disabled && (
+          <>
+            <button
+              type="button"
+              disabled={activeIndex < 0}
+              onClick={replaceCurrent}
+            >
+              Thay thế
+            </button>
+            <button
+              type="button"
+              disabled={!matches.length}
+              onClick={replaceAll}
+            >
+              Thay tất cả
+            </button>
+          </>
+        )}
         <button type="button" aria-label="Đóng tìm kiếm" onClick={onClose}>
           Đóng
         </button>

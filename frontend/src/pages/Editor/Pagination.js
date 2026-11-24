@@ -11,9 +11,28 @@ const uniqueSorted = (positions) =>
     (a, b) => a - b
   );
 
-const createPageBreak = (kind) => {
-  const element = document.createElement('span');
-  element.className = 'sync-editor-page-break';
+const tableColumnCount = (doc, position) => {
+  const resolved = doc.resolve(position);
+  for (let depth = resolved.depth; depth >= 0; depth -= 1) {
+    const table = resolved.node(depth);
+    if (table.type.name !== 'table') continue;
+    let columns = 0;
+    table.firstChild?.forEach((cell) => {
+      columns += cell.attrs.colspan || 1;
+    });
+    return columns;
+  }
+  return 0;
+};
+
+const createPageBreak = (kind, columns) => {
+  const element = document.createElement(columns ? 'tr' : 'span');
+  element.className = `sync-editor-page-break${columns ? ' is-table-row' : ''}`;
+  if (columns) {
+    const cell = document.createElement('td');
+    cell.colSpan = columns;
+    element.append(cell);
+  }
   element.setAttribute('aria-hidden', 'true');
   element.dataset.kind = kind;
   element.contentEditable = 'false';
@@ -27,11 +46,19 @@ const createDecorations = (doc, automaticPositions, manualPositions) => {
     uniqueSorted([...automaticPositions, ...manualPositions]).map(
       (position) => {
         const kind = automatic.has(position) ? 'automatic' : 'manual';
-        return Decoration.widget(position, () => createPageBreak(kind), {
-          key: `${kind}-page-break-${position}`,
-          side: -1,
-          ignoreSelection: true,
-        });
+        const columns =
+          doc.nodeAt(position)?.type.name === 'tableRow'
+            ? tableColumnCount(doc, position)
+            : 0;
+        return Decoration.widget(
+          position,
+          () => createPageBreak(kind, columns),
+          {
+            key: `${kind}-page-break-${position}`,
+            side: -1,
+            ignoreSelection: true,
+          }
+        );
       }
     )
   );
@@ -116,6 +143,9 @@ const createPaginationPlugin = () =>
         scheduledFrame = requestAnimationFrame(() => {
           scheduledFrame = 0;
           const style = getComputedStyle(editor);
+          const zoom = readPixels(style.zoom) || 1;
+          const measureHeight = (element) =>
+            element.getBoundingClientRect().height / zoom;
           const pageHeight = readPixels(
             style.getPropertyValue('--editor-page-height')
           );
@@ -169,7 +199,14 @@ const createPaginationPlugin = () =>
 
             const measureTextBlock = ({ node, position, element }) => {
               const lines = collectTextLines(element);
-              if (!lines.length) return;
+              if (!lines.length) {
+                const height = measureHeight(element);
+                if (pageUsed > 0 && pageUsed + height > contentHeight) {
+                  addBreakBefore(position);
+                }
+                pageUsed += height;
+                return;
+              }
               const elementTop = element.getBoundingClientRect().top;
               let segmentTop = elementTop;
               for (const line of lines) {
@@ -183,9 +220,14 @@ const createPaginationPlugin = () =>
                   segmentTop = line.top;
                 }
                 if (
-                  line !== lines[0] &&
-                  pageUsed + line.bottom - segmentTop > contentHeight
+                  pageUsed > 0 &&
+                  pageUsed + (line.bottom - segmentTop) / zoom > contentHeight
                 ) {
+                  if (line === lines[0]) {
+                    addBreakBefore(position);
+                    segmentTop = line.top;
+                    continue;
+                  }
                   if (
                     linePosition > position &&
                     linePosition < position + node.nodeSize
@@ -200,8 +242,7 @@ const createPaginationPlugin = () =>
               }
               pageUsed += Math.max(
                 0,
-                element.getBoundingClientRect().height -
-                  (segmentTop - elementTop)
+                measureHeight(element) - (segmentTop - elementTop) / zoom
               );
             };
 
@@ -210,7 +251,7 @@ const createPaginationPlugin = () =>
               const blockStyle = getComputedStyle(element);
               const marginTop = readPixels(blockStyle.marginTop);
               const marginBottom = readPixels(blockStyle.marginBottom);
-              const elementHeight = element.getBoundingClientRect().height;
+              const elementHeight = measureHeight(element);
               const blockHeight = elementHeight + marginTop + marginBottom;
 
               if (
@@ -218,16 +259,19 @@ const createPaginationPlugin = () =>
                 node.type.name === 'orderedList'
               ) {
                 pageUsed += marginTop;
+                const listRect = element.getBoundingClientRect();
+                let previousBottom = listRect.top;
                 node.forEach((child, childOffset) => {
                   const childPosition = position + 1 + childOffset;
                   applyManualBreaks(childPosition);
                   const childElement = editorView.nodeDOM(childPosition);
                   if (!(childElement instanceof HTMLElement)) return;
-                  const childStyle = getComputedStyle(childElement);
-                  const childHeight =
-                    childElement.getBoundingClientRect().height +
-                    readPixels(childStyle.marginTop) +
-                    readPixels(childStyle.marginBottom);
+                  const childRect = childElement.getBoundingClientRect();
+                  pageUsed += Math.max(
+                    0,
+                    (childRect.top - previousBottom) / zoom
+                  );
+                  const childHeight = childRect.height / zoom;
                   if (pageUsed > 0 && pageUsed + childHeight > contentHeight) {
                     addBreakBefore(childPosition);
                   }
@@ -248,27 +292,50 @@ const createPaginationPlugin = () =>
                     });
                     pageUsed += Math.max(
                       0,
-                      childHeight -
-                        paragraphElement.getBoundingClientRect().height
+                      childHeight - measureHeight(paragraphElement)
                     );
                   } else {
                     pageUsed += childHeight;
                   }
+                  previousBottom = childRect.bottom;
+                });
+                pageUsed += Math.max(
+                  0,
+                  (listRect.bottom - previousBottom) / zoom
+                );
+                pageUsed += marginBottom;
+                return;
+              }
+
+              if (node.type.name === 'table') {
+                pageUsed += marginTop;
+                node.forEach((_row, rowOffset, rowIndex) => {
+                  const rowPosition = position + 1 + rowOffset;
+                  applyManualBreaks(rowPosition);
+                  const rowElement = editorView.nodeDOM(rowPosition);
+                  if (!(rowElement instanceof HTMLElement)) return;
+                  const rowHeight = measureHeight(rowElement);
+                  if (pageUsed > 0 && pageUsed + rowHeight > contentHeight) {
+                    addBreakBefore(rowIndex === 0 ? position : rowPosition);
+                    if (rowIndex === 0) pageUsed = marginTop;
+                  }
+                  pageUsed += rowHeight;
                 });
                 pageUsed += marginBottom;
                 return;
               }
 
-              if (pageUsed > 0 && pageUsed + blockHeight > contentHeight) {
-                addBreakBefore(position);
-              }
               if (
-                blockHeight > contentHeight &&
-                ['paragraph', 'heading'].includes(node.type.name)
+                node.type.name === 'paragraph' &&
+                pageUsed + blockHeight > contentHeight
               ) {
+                pageUsed += marginTop;
                 measureTextBlock({ node, position, element });
-                pageUsed += marginTop + marginBottom;
+                pageUsed += marginBottom;
               } else {
+                if (pageUsed > 0 && pageUsed + blockHeight > contentHeight) {
+                  addBreakBefore(position);
+                }
                 pageUsed += blockHeight;
               }
             });
@@ -310,10 +377,11 @@ const createPaginationPlugin = () =>
           const editorTop = editor.getBoundingClientRect().top;
           breaks.forEach((element, index) => {
             const nextContentTop =
-              editorTop + (index + 1) * (pageHeight + pageGap) + topPadding;
+              editorTop +
+              ((index + 1) * (pageHeight + pageGap) + topPadding) * zoom;
             const height = Math.max(
               0,
-              nextContentTop - element.getBoundingClientRect().top
+              (nextContentTop - element.getBoundingClientRect().top) / zoom
             );
             if (Math.abs(readPixels(element.style.height) - height) > 0.5) {
               element.style.height = `${height}px`;

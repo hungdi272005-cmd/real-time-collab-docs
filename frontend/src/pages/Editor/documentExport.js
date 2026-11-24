@@ -1,3 +1,5 @@
+import { hydrateImages, parseImageReference } from './documentImageSource.js';
+
 const renderInline = (node) => {
   if (node.type === 'image') {
     const alt = String(node.attrs?.alt || '').replace(/[\[\]]/g, '\\$&');
@@ -230,6 +232,8 @@ export const hasTable = (node) =>
 export const toPlainText = (node) => {
   if (node.type === 'text') return node.text || '';
   if (node.type === 'hardBreak') return '\n';
+  if (node.type === 'image')
+    return `[Ảnh: ${node.attrs?.alt || 'không có mô tả'}]\n\n`;
   const children = (node.content || []).map(toPlainText);
   if (node.type === 'table') return `${children.join('\n')}\n\n`;
   if (node.type === 'tableRow') return children.join('\t');
@@ -243,6 +247,38 @@ export const toPlainText = (node) => {
 export const safeFilename = (title) =>
   (title || 'tai-lieu').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim() ||
   'tai-lieu';
+
+const hasImage = (node) =>
+  node.type === 'image' || (node.content || []).some(hasImage);
+
+export const preparePdfImages = async (content, loadImage) => {
+  const images = [...content.querySelectorAll('img')];
+  await Promise.all(
+    images.map(async (img) => {
+      const reference = img.dataset.syncdocImage;
+      if (parseImageReference(reference)) {
+        img.src = await loadImage(reference);
+        if (img.parentElement?.classList.contains('sync-document-image'))
+          img.parentElement.dataset.state = 'ready';
+      }
+      if (img.complete) {
+        if (!img.naturalWidth) throw new Error('Ảnh không tải được');
+        return;
+      }
+      await new Promise((resolve, reject) => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener(
+          'error',
+          () => reject(new Error('Ảnh không tải được')),
+          {
+            once: true,
+          }
+        );
+      });
+    })
+  );
+  return content;
+};
 
 const downloadText = (text, filename, type) => {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -446,6 +482,12 @@ export const exportDocument = async (editor, title, format, options = {}) => {
     tabTitle: options.tabTitle,
     tabCount: options.tabCount || 1,
   });
+  const loadImage =
+    options.loadImage ||
+    (async (source) => {
+      const { imageDataUrl } = await import('../../api/documentImageApi');
+      return imageDataUrl(source);
+    });
 
   try {
     if (scope === 'all') {
@@ -454,8 +496,14 @@ export const exportDocument = async (editor, title, format, options = {}) => {
         section.isCurrent ? { ...section, content: editor.getJSON() } : section
       );
       if (format === 'md') {
+        const portable = await Promise.all(
+          sections.map(async (section) => ({
+            ...section,
+            content: await hydrateImages(section.content, loadImage),
+          }))
+        );
         downloadText(
-          toMultiTabMarkdown(sections),
+          toMultiTabMarkdown(portable),
           `${filename}.md`,
           'text/markdown;charset=utf-8'
         );
@@ -477,10 +525,15 @@ export const exportDocument = async (editor, title, format, options = {}) => {
         heading.textContent = headingText(section.title);
         nodes.push(
           heading,
-          prepareForPdf(
-            section.isCurrent
-              ? editor.view.dom.cloneNode(true)
-              : await renderTabDom(section.content)
+          await preparePdfImages(
+            prepareForPdf(
+              section.isCurrent
+                ? editor.view.dom.cloneNode(true)
+                : await renderTabDom(
+                    await hydrateImages(section.content, loadImage)
+                  )
+            ),
+            loadImage
           )
         );
       }
@@ -492,7 +545,7 @@ export const exportDocument = async (editor, title, format, options = {}) => {
       const json = editor.getJSON();
       downloadText(
         `${
-          hasTable(json)
+          hasTable(json) || hasImage(json)
             ? toPlainText(json).trimEnd()
             : editor.getText({ blockSeparator: '\n' })
         }\n`,
@@ -503,13 +556,21 @@ export const exportDocument = async (editor, title, format, options = {}) => {
     }
     if (format === 'md') {
       downloadText(
-        toMarkdown(editor.getJSON()),
+        toMarkdown(await hydrateImages(editor.getJSON(), loadImage)),
         `${filename}.md`,
         'text/markdown;charset=utf-8'
       );
       return;
     }
-    await savePdf([prepareForPdf(editor.view.dom.cloneNode(true))], filename);
+    await savePdf(
+      [
+        await preparePdfImages(
+          prepareForPdf(editor.view.dom.cloneNode(true)),
+          loadImage
+        ),
+      ],
+      filename
+    );
   } catch (error) {
     console.error(`Không thể xuất ${format.toUpperCase()}`, error);
     window.alert(`Không thể xuất ${format.toUpperCase()}. Vui lòng thử lại.`);

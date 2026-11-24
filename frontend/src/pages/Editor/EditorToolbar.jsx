@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import EditorLinkDialog from './EditorLinkDialog';
@@ -143,6 +143,8 @@ export default function EditorToolbar({
   disabled,
   canExport,
   documentTitle,
+  workspaceId,
+  documentId,
   tabExport = { tabCount: 1 },
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
@@ -154,9 +156,54 @@ export default function EditorToolbar({
   const [tableOpen, setTableOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocus, setSearchFocus] = useState('query');
+  const searchInputRef = useRef(null);
+  const replacementInputRef = useRef(null);
   const [zoom, setZoom] = useState('1');
   const state = useEditorState({ editor, selector: selectToolbarState });
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const openSearch = useCallback((field) => {
+    setSearchFocus(field);
+    setSearchOpen(true);
+    const input =
+      field === 'replacement'
+        ? replacementInputRef.current
+        : searchInputRef.current;
+    input?.focus();
+    input?.select();
+  }, []);
+  useEffect(() => {
+    if (!searchOpen) return;
+    const input =
+      searchFocus === 'replacement'
+        ? replacementInputRef.current
+        : searchInputRef.current;
+    input?.focus();
+    input?.select();
+  }, [searchOpen, searchFocus]);
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.target?.closest?.('[role="dialog"], dialog')
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key === 'f') {
+        event.preventDefault();
+        openSearch('query');
+      } else if (key === 'h' && !disabled && editor.isEditable) {
+        event.preventDefault();
+        openSearch('replacement');
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [disabled, editor, openSearch]);
   useEffect(() => {
     const openLink = () => setLinkOpen(true);
     editor.view.dom.addEventListener('syncdoc:open-link', openLink);
@@ -447,21 +494,30 @@ export default function EditorToolbar({
                   </option>
                 ))}
               </select>
-              {button(
-                'Xóa ảnh',
-                run((chain) => chain.deleteSelection())
-              )}
+              {button('Xóa ảnh', () => {
+                if (!disabled && editor.isEditable && editor.isActive('image'))
+                  editor.commands.deleteSelection();
+              })}
             </>
           )}
         </div>
-        <div className="sync-editor-toolgroup" aria-label="Tìm và phóng to">
+        <div
+          className="sync-editor-toolgroup sync-editor-search-zoom-group"
+          aria-label="Tìm và phóng to"
+        >
           <button
             type="button"
-            aria-label="Tìm kiếm và thay thế"
-            title="Tìm kiếm và thay thế (Ctrl/⌘ + F)"
+            aria-label={disabled ? 'Tìm kiếm' : 'Tìm kiếm và thay thế'}
+            title={
+              disabled
+                ? 'Tìm kiếm (Ctrl/⌘ + F)'
+                : 'Tìm kiếm (Ctrl/⌘ + F); thay thế (Ctrl/⌘ + H)'
+            }
+            aria-keyshortcuts="Control+F Meta+F"
+            aria-controls={searchOpen ? 'sync-editor-search-panel' : undefined}
             aria-expanded={searchOpen}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setSearchOpen((open) => !open)}
+            onClick={() => (searchOpen ? closeSearch() : openSearch('query'))}
           >
             <ToolbarIcon label="Tìm kiếm" />
           </button>
@@ -600,6 +656,8 @@ export default function EditorToolbar({
         <EditorImageDialog
           editor={editor}
           disabled={disabled}
+          workspaceId={workspaceId}
+          documentId={documentId}
           onClose={closeImage}
         />
       )}
@@ -607,6 +665,8 @@ export default function EditorToolbar({
         <SearchReplacePanel
           editor={editor}
           disabled={disabled}
+          searchInputRef={searchInputRef}
+          replacementInputRef={replacementInputRef}
           onClose={closeSearch}
         />
       )}

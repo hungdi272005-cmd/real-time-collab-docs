@@ -64,6 +64,16 @@ Chỉ `owner` hoặc `editor` được tạo tài liệu.
 
 Nếu bỏ qua `title`, backend dùng tên mặc định `Untitled Document`.
 
+## Ảnh trong tài liệu
+
+`POST /api/workspaces/{workspaceId}/documents/{documentId}/images` nhận body nhị phân của ảnh PNG, JPEG, GIF hoặc WebP, `Content-Type` đúng với tệp và JWT. Owner/editor được tải ảnh tối đa 2 MB. Server kiểm tra chữ ký tệp và lưu ảnh riêng trong MongoDB; nội dung Yjs chỉ giữ `src` dạng `syncdoc-image:<workspaceId>:<documentId>:<imageId>`.
+
+`GET /api/workspaces/{workspaceId}/documents/{documentId}/images/{imageId}` trả ảnh cho thành viên còn quyền xem tài liệu. Request cần JWT; ảnh không được cache và không thể đọc nếu workspace/tài liệu đã xóa hoặc thành viên bị thu hồi. Viewer xem được ảnh nhưng không tải ảnh mới.
+
+Editor tải ảnh bằng token, tạo URL tạm trong trình duyệt và thu hồi khi node ảnh biến mất. Nếu ảnh không còn tồn tại hoặc request thất bại, editor hiển thị lỗi ngay tại vị trí ảnh. Đổi chiều rộng, sửa mô tả alt và xóa node ảnh nằm trong nội dung Yjs nên đồng bộ qua realtime. Xóa node không xóa bản nhị phân tức thì vì node có thể còn trong lịch sử hoặc tab khác; ảnh được giữ cùng dữ liệu tài liệu để hỗ trợ khôi phục sau này.
+
+Khi xuất Markdown, ảnh đã lưu được nhúng thành data URL để file có thể mở độc lập; khi xuất PDF, ứng dụng tải ảnh trước khi tạo file. Ảnh từ URL ngoài vẫn phụ thuộc máy chủ gốc và CORS khi xuất PDF.
+
 ## Đổi tên tài liệu
 
 `PATCH /api/workspaces/{workspaceId}/documents/{documentId}`
