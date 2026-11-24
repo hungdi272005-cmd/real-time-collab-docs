@@ -1,6 +1,15 @@
 import express from 'express';
-import { register, login } from '../controllers/authController.js';
-import { loginLimiter, registerLimiter } from '../middleware/rateLimit.js';
+import {
+  googleLogin,
+  linkGoogleAccount,
+  register,
+  login,
+} from '../controllers/authController.js';
+import {
+  googleAuthLimiter,
+  loginLimiter,
+  registerLimiter,
+} from '../middleware/rateLimit.js';
 
 import { authenticate } from '../middleware/authenticate.js';
 import {
@@ -15,6 +24,8 @@ import {
 } from '../middleware/rateLimit.js';
 
 const router = express.Router();
+router.post('/google', googleAuthLimiter, googleLogin);
+router.post('/google/link', authenticate, googleAuthLimiter, linkGoogleAccount);
 router.post(
   '/change-password',
   authenticate,
@@ -98,5 +109,63 @@ router.post('/register', registerLimiter, register);
  *         description: Đăng nhập sai quá nhiều lần
  */
 router.post('/login', loginLimiter, login);
+
+/**
+ * @swagger
+ * /api/auth/google:
+ *   post:
+ *     summary: Đăng nhập hoặc tạo tài khoản bằng Google
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [credential]
+ *             properties:
+ *               credential:
+ *                 type: string
+ *                 description: Google Identity Services ID token
+ *     responses:
+ *       200:
+ *         description: Đăng nhập thành công
+ *       401:
+ *         description: ID token không hợp lệ hoặc đã hết hạn
+ *       409:
+ *         description: Email đã có tài khoản SyncDoc, cần đăng nhập và liên kết thủ công
+ *       503:
+ *         description: Google OAuth chưa được cấu hình
+ */
+
+/**
+ * @swagger
+ * /api/auth/google/link:
+ *   post:
+ *     summary: Liên kết Google với tài khoản SyncDoc đang đăng nhập
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [credential]
+ *             properties:
+ *               credential:
+ *                 type: string
+ *                 description: ID token Google có email trùng tài khoản SyncDoc
+ *     responses:
+ *       200:
+ *         description: Đã liên kết tài khoản Google
+ *       401:
+ *         description: Cần đăng nhập hoặc ID token không hợp lệ
+ *       403:
+ *         description: Email Google không trùng tài khoản SyncDoc
+ *       409:
+ *         description: Google đã liên kết với tài khoản khác
+ */
 
 export default router;
