@@ -293,6 +293,8 @@ const ConnectedEditor = ({
                 disabled={!canEdit}
                 canExport={canExport}
                 documentTitle={documentInfo.document.title}
+                workspaceId={workspaceId}
+                documentId={documentInfo.document._id}
                 tabExport={tabExport}
               />
             )}
