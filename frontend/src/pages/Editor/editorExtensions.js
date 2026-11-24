@@ -12,6 +12,8 @@ import {
 } from '@tiptap/pm/tables';
 import { yCursorPlugin } from 'y-prosemirror';
 import { normalizeLink } from './editorUtils';
+import { fetchDocumentImage } from '../../api/documentImageApi';
+import { parseImageReference } from './documentImageSource';
 import {
   clearColumnWidths,
   createColumnResizePlugin,
@@ -122,6 +124,7 @@ export const Superscript = createScriptMark('superscript', 'sup', 'subscript');
 
 const normalizeImageSource = (value) => {
   if (typeof value !== 'string') return null;
+  if (parseImageReference(value)) return value;
   if (/^data:image\/(?:png|jpeg|gif|webp);base64,[\da-z+/=]+$/i.test(value))
     return value.length <= 3_000_000 ? value : null;
   try {
@@ -168,6 +171,82 @@ export const Image = Node.create({
   }),
   parseHTML: () => [{ tag: 'img[src]' }],
   renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes(HTMLAttributes)],
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('div');
+      dom.className = 'sync-document-image';
+      dom.contentEditable = 'false';
+      const img = document.createElement('img');
+      const status = document.createElement('span');
+      status.className = 'sync-document-image-status';
+      status.setAttribute('role', 'status');
+      dom.append(img, status);
+      let source;
+      let controller;
+      let objectUrl;
+      let disposed = false;
+
+      const release = () => {
+        controller?.abort();
+        controller = undefined;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = undefined;
+      };
+      const show = (value) => {
+        if (disposed) return;
+        dom.dataset.state = value;
+        status.textContent =
+          value === 'loading'
+            ? 'Đang tải ảnh…'
+            : value === 'error'
+              ? 'Không tải được ảnh. Ảnh có thể đã bị xóa hoặc bạn không còn quyền xem.'
+              : '';
+      };
+      const render = (nextNode) => {
+        const { src, alt, width } = nextNode.attrs;
+        img.alt = alt || '';
+        dom.style.width = `${Math.min(100, Math.max(10, Number(width) || 100))}%`;
+        if (src === source) return;
+        source = src;
+        release();
+        img.removeAttribute('src');
+        if (!src) return show('error');
+        img.dataset.syncdocImage = parseImageReference(src) ? src : '';
+        img.onerror = () => show('error');
+        if (!parseImageReference(src)) {
+          img.src = src;
+          show('ready');
+          return;
+        }
+        show('loading');
+        const request = new AbortController();
+        controller = request;
+        void fetchDocumentImage(src, request.signal)
+          .then((blob) => {
+            if (disposed || request.signal.aborted) return;
+            objectUrl = URL.createObjectURL(blob);
+            img.src = objectUrl;
+            show('ready');
+          })
+          .catch(() => {
+            if (!request.signal.aborted) show('error');
+          });
+      };
+      render(node);
+      return {
+        dom,
+        update: (nextNode) => {
+          if (nextNode.type.name !== 'image') return false;
+          render(nextNode);
+          return true;
+        },
+        destroy: () => {
+          disposed = true;
+          release();
+        },
+      };
+    };
+  },
   addCommands() {
     return {
       setImage:

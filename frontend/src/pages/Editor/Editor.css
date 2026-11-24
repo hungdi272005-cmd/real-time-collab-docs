@@ -555,6 +555,41 @@
   margin: 12px auto;
   cursor: pointer;
 }
+
+.sync-document-image {
+  max-width: 100%;
+  min-height: 2rem;
+}
+
+.sync-document-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sync-document-image[data-state='loading'] img,
+.sync-document-image[data-state='error'] img {
+  display: none;
+}
+
+.sync-document-image-status {
+  display: none;
+  padding: 0.75rem;
+  border: 1px dashed var(--border-color, #64748b);
+  border-radius: 0.375rem;
+  color: var(--muted, #64748b);
+  font-size: 0.875rem;
+}
+
+.sync-document-image[data-state='loading'] .sync-document-image-status,
+.sync-document-image[data-state='error'] .sync-document-image-status {
+  display: block;
+}
+
+.sync-document-image.ProseMirror-selectednode {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
 .sync-editor-paper-area .tiptap img.ProseMirror-selectednode {
   outline: 2px solid #3b82f6;
   outline-offset: 3px;

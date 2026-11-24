@@ -143,6 +143,8 @@ export default function EditorToolbar({
   disabled,
   canExport,
   documentTitle,
+  workspaceId,
+  documentId,
   tabExport = { tabCount: 1 },
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
@@ -600,6 +602,8 @@ export default function EditorToolbar({
         <EditorImageDialog
           editor={editor}
           disabled={disabled}
+          workspaceId={workspaceId}
+          documentId={documentId}
           onClose={closeImage}
         />
       )}
