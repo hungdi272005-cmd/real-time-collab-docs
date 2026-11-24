@@ -1,18 +1,47 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { authApi } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
+import { safeReturnTo } from './authRedirect';
 import './Auth.css';
 
 const LoginPage = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeReturnTo(
+    location.state?.from || searchParams.get('returnTo')
+  );
+  const linkGoogleIntent = searchParams.get('linkGoogle') === '1';
+  const [readyToLink, setReadyToLink] = useState(
+    linkGoogleIntent && isAuthenticated
+  );
+
+  useEffect(() => {
+    if (linkGoogleIntent && isAuthenticated) setReadyToLink(true);
+  }, [isAuthenticated, linkGoogleIntent]);
+
+  useEffect(() => {
+    if (linkGoogleIntent && !readyToLink)
+      setNotice(
+        'Email Google đã có tài khoản SyncDoc. Hãy đăng nhập tài khoản đó bằng mật khẩu bên dưới, sau đó xác minh Google để liên kết.'
+      );
+  }, [linkGoogleIntent, readyToLink]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -27,13 +56,54 @@ const LoginPage = () => {
     try {
       const response = await authApi.login(formData);
       login(response.data.user, response.data.token);
-      navigate('/dashboard');
+      if (linkGoogleIntent) {
+        setReadyToLink(true);
+        setNotice(
+          'Đã xác minh tài khoản SyncDoc. Tiếp tục bằng Google để liên kết hai tài khoản.'
+        );
+      } else {
+        navigate(returnTo, { replace: true });
+      }
     } catch (err) {
       const message =
         err.response?.data?.message || 'Đăng nhập thất bại. Vui lòng thử lại!';
       setError(message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setError('');
+    setNotice('');
+    setGoogleLoading(true);
+    try {
+      if (readyToLink) {
+        await authApi.linkGoogle(credential);
+        setNotice('Đã liên kết tài khoản Google thành công.');
+        navigate(returnTo, { replace: true });
+        return;
+      }
+      const response = await authApi.googleLogin(credential);
+      login(response.data.user, response.data.token);
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      if (err.response?.data?.code === 'GOOGLE_LINK_REQUIRED') {
+        setNotice(
+          'Email Google đã có tài khoản SyncDoc. Hãy đăng nhập tài khoản đó bằng mật khẩu bên dưới, sau đó xác minh Google để liên kết.'
+        );
+        navigate(
+          `/login?linkGoogle=1&returnTo=${encodeURIComponent(returnTo)}`,
+          { replace: true, state: { from: returnTo } }
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Không thể đăng nhập bằng Google. Hãy thử lại.'
+        );
+      }
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -92,57 +162,93 @@ const LoginPage = () => {
           </p>
 
           {error && <div className="auth-alert error">{error}</div>}
-
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="email">Email</label>
-              <div className="input-with-icon">
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder="name@example.com"
-                  required
-                />
-              </div>
+          {notice && (
+            <div className="auth-alert google-link-notice" role="status">
+              {notice}
             </div>
+          )}
 
-            <div className="form-group">
-              <label htmlFor="password">Mật khẩu</label>
-              <div className="input-with-icon">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Nhập mật khẩu của bạn"
-                  required
-                />
-                <button
-                  type="button"
-                  className="toggle-password-btn"
-                  onClick={() => setShowPassword(!showPassword)}
-                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                >
-                  {showPassword ? 'Ẩn' : 'Hiện'}
+          {readyToLink ? (
+            <>
+              <GoogleSignInButton
+                onCredential={handleGoogleCredential}
+                disabled={googleLoading}
+              />
+              <div className="auth-switch-text">
+                Tài khoản Google phải có cùng email đã xác minh.
+              </div>
+            </>
+          ) : (
+            <>
+              {!linkGoogleIntent && (
+                <>
+                  <GoogleSignInButton
+                    onCredential={handleGoogleCredential}
+                    disabled={googleLoading || loading}
+                  />
+                  <div className="auth-divider">
+                    <span>hoặc đăng nhập bằng email</span>
+                  </div>
+                </>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                <div className="form-group">
+                  <label htmlFor="email">Email</label>
+                  <div className="input-with-icon">
+                    <input
+                      type="email"
+                      id="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="name@example.com"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="password">Mật khẩu</label>
+                  <div className="input-with-icon">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      id="password"
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      placeholder="Nhập mật khẩu của bạn"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="toggle-password-btn"
+                      onClick={() => setShowPassword(!showPassword)}
+                      title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      aria-label={
+                        showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'
+                      }
+                    >
+                      {showPassword ? 'Ẩn' : 'Hiện'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="password-forgot-link">
+                  <Link to="/forgot-password">Quên mật khẩu?</Link>
+                </div>
+                <button type="submit" className="submit-btn" disabled={loading}>
+                  {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
                 </button>
-              </div>
-            </div>
-
-            <div className="password-forgot-link">
-              <Link to="/forgot-password">Quên mật khẩu?</Link>
-            </div>
-            <button type="submit" className="submit-btn" disabled={loading}>
-              {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
-            </button>
-          </form>
+              </form>
+            </>
+          )}
 
           <div className="auth-switch-text">
-            Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link>
+            Chưa có tài khoản?{' '}
+            <Link to="/register" state={{ from: returnTo }}>
+              Đăng ký ngay
+            </Link>
           </div>
         </div>
       </div>

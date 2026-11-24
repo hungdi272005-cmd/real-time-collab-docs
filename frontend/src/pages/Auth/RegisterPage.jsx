@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
+import { useAuth } from '../../context/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
+import { safeReturnTo } from './authRedirect';
 import './Auth.css';
 
 const RegisterPage = () => {
@@ -15,8 +18,12 @@ const RegisterPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+  const returnTo = safeReturnTo(location.state?.from);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -44,7 +51,7 @@ const RegisterPage = () => {
         response.data.message || 'Đăng ký thành công! Đang chuyển hướng...'
       );
       setTimeout(() => {
-        navigate('/login');
+        navigate('/login', { state: { from: returnTo } });
       }, 1500);
     } catch (err) {
       const message =
@@ -53,6 +60,30 @@ const RegisterPage = () => {
       setError(message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setError('');
+    setGoogleLoading(true);
+    try {
+      const response = await authApi.googleLogin(credential);
+      login(response.data.user, response.data.token);
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      if (err.response?.data?.code === 'GOOGLE_LINK_REQUIRED') {
+        navigate(
+          `/login?linkGoogle=1&returnTo=${encodeURIComponent(returnTo)}`,
+          { replace: true, state: { from: returnTo } }
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Không thể đăng ký bằng Google. Hãy thử lại.'
+        );
+      }
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -112,6 +143,14 @@ const RegisterPage = () => {
 
           {error && <div className="auth-alert error">{error}</div>}
           {success && <div className="auth-alert success">{success}</div>}
+
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            disabled={googleLoading || loading}
+          />
+          <div className="auth-divider">
+            <span>hoặc đăng ký bằng email</span>
+          </div>
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
@@ -193,7 +232,10 @@ const RegisterPage = () => {
           </form>
 
           <div className="auth-switch-text">
-            Đã có tài khoản? <Link to="/login">Đăng nhập ngay</Link>
+            Đã có tài khoản?{' '}
+            <Link to="/login" state={{ from: returnTo }}>
+              Đăng nhập ngay
+            </Link>
           </div>
         </div>
       </div>

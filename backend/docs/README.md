@@ -42,6 +42,10 @@ Xem [kiến trúc, cấu hình local/Docker/Render và kiểm thử](./unified-s
 | `LOGIN_RATE_LIMIT`    | `10`                                          | Số lần đăng nhập sai tối đa mỗi IP trong 15 phút                         |
 | `REGISTER_RATE_LIMIT` | `20`                                          | Số lần gọi đăng ký tối đa mỗi IP trong 1 giờ                             |
 
+Đăng nhập/liên kết Google dùng giới hạn 10 yêu cầu mỗi IP trong 15 phút. Cần
+cấu hình `GOOGLE_CLIENT_ID` ở backend và `VITE_GOOGLE_CLIENT_ID` ở frontend;
+xem hướng dẫn chi tiết trong [Auth API](./auth-api.md).
+
 Khi triển khai frontend ở domain khác, phải đặt `CORS_ORIGINS` trong `backend/.env`. Giới hạn tần suất được lưu trong bộ nhớ của tiến trình và tính theo IP; nếu chạy sau reverse proxy cần cấu hình `trust proxy` của Express để lấy đúng IP client.
 
 Response `500` chỉ trả `{ "message": "Lỗi server" }`; chi tiết lỗi được ghi vào log server.
