@@ -27,6 +27,7 @@ Authorization: Bearer <JWT_TOKEN>
 - [Kiểm thử tải realtime](./realtime-load.md)
 - [Activity API](./activity-api.md)
 - [Chat API (REST + Socket.IO)](./chat-api.md)
+- [Trợ lý AI cho đoạn văn được chọn](./ai-assistant.md)
 
 ## Chạy server chung
 

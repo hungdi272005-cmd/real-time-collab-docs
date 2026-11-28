@@ -2,7 +2,7 @@
 
 ## 1. Mô tả bài toán
 
-Website cho phép các thành viên cùng tham gia một không gian làm việc, tạo tài liệu và chỉnh sửa tài liệu đó đồng thời theo thời gian thực. Hỗ trợ chat, quản lý thành viên và lưu lịch sử hoạt động.
+Website cho phép các thành viên cùng tham gia một không gian làm việc, tạo tài liệu và chỉnh sửa tài liệu đó đồng thời theo thời gian thực. Hỗ trợ chat, quản lý thành viên, lưu lịch sử hoạt động và [trợ lý AI](backend/docs/ai-assistant.md) để tóm tắt, viết lại, sửa chính tả đoạn văn được chọn.
 
 ## 2. Công nghệ sử dụng
 

@@ -11,6 +11,7 @@
     "test:load": "node tests/load/run.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@tiptap/core": "^2.27.3",
     "@tiptap/extension-link": "^2.27.3",
     "@tiptap/extension-table": "^2.27.3",
