@@ -26,3 +26,6 @@ services:
         sync: false
       - key: PASSWORD_RESET_ORIGIN
         sync: false
+      # Trợ lý AI: để trống thì tắt. Xem backend/docs/ai-assistant.md.
+      - key: ANTHROPIC_API_KEY
+        sync: false

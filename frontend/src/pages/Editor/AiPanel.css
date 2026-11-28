@@ -1,0 +1,131 @@
+/* Panel AI dùng chung khung sticky của .comment-panel (Comments.css). */
+.ai-panel h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ai-step {
+  padding: 14px 0;
+  border-top: 1px solid #64748b55;
+}
+.ai-step:first-of-type {
+  margin-top: 12px;
+}
+.ai-source {
+  max-height: 180px;
+  overflow-y: auto;
+}
+.ai-meta {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--muted, #94a3b8);
+}
+.ai-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ai-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #64748b66;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.ai-task:has(input:checked) {
+  border-color: var(--accent, #1a73e8);
+  background: var(--accent-soft, #e8f0fe);
+}
+.ai-task input {
+  margin: 0;
+  accent-color: var(--accent, #1a73e8);
+}
+.ai-notice {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-secondary, #f8f9fb);
+  border: 1px solid var(--border, #dadce0);
+  font-size: 13px;
+}
+.ai-panel .wm-actions {
+  display: flex;
+}
+.ai-panel button.ai-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #1a73e8);
+  font-size: 13px;
+  text-decoration: underline;
+}
+.ai-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.ai-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #64748b55;
+  border-top-color: var(--accent, #1a73e8);
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+}
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-spinner {
+    animation: none;
+  }
+}
+.ai-message {
+  font-size: 14px;
+}
+.ai-message.is-error,
+.ai-error {
+  color: var(--danger, #d93025);
+}
+.ai-message.is-success {
+  color: var(--success, #188038);
+}
+.ai-error p {
+  margin: 8px 0;
+}
+.ai-warning {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--warning, #b06000);
+  background: color-mix(in srgb, var(--warning, #b06000) 12%, transparent);
+  font-size: 14px;
+}
+.ai-warning p {
+  margin: 0 0 6px;
+}
+.ai-result {
+  margin: 8px 0;
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--accent, #1a73e8);
+  border-radius: 8px;
+  background: var(--accent-soft, #e8f0fe);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* theme.css đặt màu .wm-button bằng !important nên trạng thái bật cũng cần. */
+.wm-button.sync-editor-ai-toggle.is-active {
+  border-color: var(--accent, #1a73e8) !important;
+  background: var(--accent-soft, #e8f0fe) !important;
+  color: var(--accent, #1a73e8) !important;
+}
