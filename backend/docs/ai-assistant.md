@@ -136,8 +136,10 @@ cung cấp chỉ ghi vào log server.
 | Biến                       | Mặc định                                  | Ý nghĩa                                                            |
 | -------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY`        | (trống)                                   | API key của Anthropic. Chỉ đặt ở backend, không bao giờ gửi về FE. |
-| `AI_PROVIDER`              | `anthropic` nếu có key, nếu không thì tắt | `anthropic`, `mock` hoặc `none`                                    |
+| `GEMINI_API_KEY`           | (trống)                                   | API key Gemini từ Google AI Studio. Chỉ đặt ở backend.             |
+| `AI_PROVIDER`              | `anthropic` nếu có key, nếu không thì tắt | `anthropic`, `gemini`, `mock` hoặc `none`                          |
 | `AI_MODEL`                 | `claude-opus-5-5`                         | Model Claude dùng cho cả ba tác vụ                                 |
+| `GEMINI_MODEL`             | `gemini-3.5-flash-lite`                   | Model Gemini dùng cho cả ba tác vụ                                 |
 | `AI_EFFORT`                | `low`                                     | Mức effort (`low`…`max`). Để trống để không gửi tham số này.       |
 | `AI_MAX_INPUT_CHARS`       | `4000`                                    | Số ký tự tối đa của đoạn gửi đi                                    |
 | `AI_TIMEOUT_MS`            | `30000`                                   | Thời gian chờ tối đa mỗi yêu cầu                                   |
@@ -167,6 +169,22 @@ AI_MOCK_DELAY_MS=1500
 
 Nhà cung cấp giả lập không gọi mạng và cho kết quả xác định: tóm tắt lấy câu đầu,
 viết lại chuẩn hóa khoảng trắng, sửa chính tả bỏ dấu cách thừa và viết hoa đầu câu.
+
+## Dùng Gemini
+
+Tạo API key trong Google AI Studio, sau đó đặt các biến sau ở backend (hoặc trong
+Render Environment):
+
+```env
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Gemini được gọi từ backend qua Interactions API. Khóa không được gửi về frontend;
+request yêu cầu không lưu interaction (`store: false`). Hạn mức và điều khoản xử lý
+dữ liệu phụ thuộc gói Gemini API đang dùng. Không gửi nội dung nhạy cảm nếu chưa
+kiểm tra điều khoản của gói đó.
 
 ## Kiểm thử
 

@@ -12,6 +12,7 @@ export class AiProviderError extends Error {
 }
 
 const DEFAULT_MODEL = 'claude-opus-5-5';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 // Các model hỗ trợ chuyển sang model dự phòng phía server khi bị từ chối do
 // bộ lọc an toàn (fallbacks: 'default').
 const SERVER_FALLBACK_MODELS = new Set([
@@ -101,6 +102,104 @@ export const createAnthropicProvider = ({
   };
 };
 
+export const createGeminiProvider = ({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  fetchImpl = globalThis.fetch,
+} = {}) => ({
+  name: 'gemini',
+  label: 'Google Gemini',
+  model,
+  async complete({ task, text, signal }) {
+    let response;
+    try {
+      response = await fetchImpl(
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': apiKey,
+            'api-revision': '2026-05-20',
+          },
+          body: JSON.stringify({
+            model,
+            system_instruction: buildSystemPrompt(task),
+            input: wrapPassage(text),
+            generation_config: { max_output_tokens: 8192 },
+            store: false,
+          }),
+          signal,
+        }
+      );
+    } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError')
+        throw new AiProviderError('aborted', 'Đã hủy yêu cầu AI', error);
+      throw new AiProviderError(
+        'unavailable',
+        'Không kết nối được tới Google Gemini',
+        error
+      );
+    }
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw new AiProviderError(
+        'failed',
+        'Google Gemini trả về phản hồi không hợp lệ',
+        error
+      );
+    }
+
+    if (!response.ok) {
+      const detail = payload?.error?.message || `HTTP ${response.status}`;
+      const cause = new Error(`Gemini API ${response.status}: ${detail}`);
+      if (response.status === 408)
+        throw new AiProviderError('timeout', 'AI phản hồi quá lâu', cause);
+      if ([401, 403, 429].includes(response.status) || response.status >= 500)
+        throw new AiProviderError(
+          'unavailable',
+          'Google Gemini chưa sẵn sàng hoặc đã vượt hạn mức',
+          cause
+        );
+      throw new AiProviderError('failed', 'Google Gemini trả lỗi', cause);
+    }
+
+    const steps = payload?.steps || payload?.output || [];
+    const output =
+      typeof payload?.output_text === 'string'
+        ? payload.output_text.trim()
+        : steps
+            .filter((step) => step.type === 'model_output')
+            .flatMap((step) =>
+              Array.isArray(step.content) ? step.content : []
+            )
+            .filter((part) => part.type === 'text')
+            .map((part) => part.text || '')
+            .join('')
+            .trim();
+
+    if (payload?.status === 'incomplete') {
+      const reason = payload?.incomplete_details?.reason;
+      if (reason === 'max_output_tokens')
+        throw new AiProviderError(
+          'too_long',
+          'Kết quả AI vượt giới hạn độ dài'
+        );
+      throw new AiProviderError('refusal', 'AI không thể xử lý đoạn này');
+    }
+    if (!output)
+      throw new AiProviderError(
+        'failed',
+        'Google Gemini không trả về nội dung'
+      );
+
+    return { text: output, model: payload.model || model };
+  },
+});
+
 // Nhà cung cấp giả lập: không gọi mạng, kết quả xác định. Dùng cho test và
 // chạy thử cục bộ khi chưa có API key (AI_PROVIDER=mock).
 const mockTransforms = {
@@ -145,8 +244,8 @@ export const createMockProvider = ({ delayMs = 0 } = {}) => ({
   },
 });
 
-// AI_PROVIDER: 'anthropic' | 'mock' | 'none'. Bỏ trống thì dùng Anthropic khi
-// có ANTHROPIC_API_KEY, ngược lại tắt tính năng.
+// AI_PROVIDER: 'anthropic' | 'gemini' | 'mock' | 'none'. Bỏ trống thì dùng
+// Anthropic khi có ANTHROPIC_API_KEY, ngược lại tắt tính năng.
 export const createProviderFromEnv = (env = process.env) => {
   const kind = (
     env.AI_PROVIDER || (env.ANTHROPIC_API_KEY ? 'anthropic' : 'none')
@@ -162,6 +261,16 @@ export const createProviderFromEnv = (env = process.env) => {
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.AI_MODEL || DEFAULT_MODEL,
       effort: env.AI_EFFORT ?? 'low',
+    });
+  }
+  if (kind === 'gemini') {
+    if (!env.GEMINI_API_KEY) {
+      console.warn('AI_PROVIDER=gemini nhưng thiếu GEMINI_API_KEY');
+      return null;
+    }
+    return createGeminiProvider({
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
     });
   }
   return null;
