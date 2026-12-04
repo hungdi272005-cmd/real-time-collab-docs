@@ -45,6 +45,12 @@ export const googleAuthLimiter = createLimiter({
   skip: skipInTests,
   message: 'Đăng nhập Google quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });
+export const refreshLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 30,
+  message: 'Yêu cầu làm mới phiên quá nhanh. Vui lòng thử lại sau.',
+  skip: skipInTests,
+});
 export const createPasswordLimiter = (options = {}) =>
   createLimiter({
     windowMs: 15 * 60 * 1000,

@@ -1,8 +1,17 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import RefreshSession from '../models/RefreshSession.js';
 import User from '../models/User.js';
 import { passwordError } from '../services/passwordPolicy.js';
 import { verifyGoogleIdToken } from '../services/googleAuth.js';
+import {
+  clearRefreshCookie,
+  hashRefreshToken,
+  issueRefreshToken,
+  readRefreshCookie,
+  REFRESH_TTL_MS,
+  setRefreshCookie,
+} from '../services/refreshTokens.js';
 import {
   createAppError,
   sendControllerError,
@@ -12,19 +21,34 @@ import {
 // Chặn giá trị không phải chuỗi (vd. { "$ne": null }) trước khi đưa vào truy vấn MongoDB.
 const isText = (value) => typeof value === 'string' && value.length > 0;
 
-const authPayload = (user) => ({
-  message: 'Đăng nhập thành công',
-  token: jwt.sign(
+const accessToken = (user) =>
+  jwt.sign(
     { userId: String(user._id), sessionVersion: user.sessionVersion ?? 0 },
     process.env.JWT_SECRET,
-    { expiresIn: '1d' }
-  ),
-  user: {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-  },
+    { expiresIn: '15m' }
+  );
+
+const userPayload = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
 });
+
+const sendAuthPayload = async (res, user, status = 200) => {
+  const refreshToken = issueRefreshToken();
+  await RefreshSession.create({
+    userId: user._id,
+    tokenHash: hashRefreshToken(refreshToken),
+    sessionVersion: user.sessionVersion ?? 0,
+    expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+  });
+  setRefreshCookie(res, refreshToken);
+  return res.status(status).json({
+    message: 'Đăng nhập thành công',
+    token: accessToken(user),
+    user: userPayload(user),
+  });
+};
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
@@ -48,7 +72,7 @@ export const googleLogin = async (req, res) => {
 
     const identity = await verifyGoogleIdToken(req.body.credential);
     let user = await User.findOne({ googleSub: identity.sub });
-    if (user) return res.status(200).json(authPayload(user));
+    if (user) return sendAuthPayload(res, user);
 
     user = await findUserByEmail(identity.email);
     if (user) return googleLinkRequired(res);
@@ -58,13 +82,13 @@ export const googleLogin = async (req, res) => {
       email: normalizeEmail(identity.email),
       googleSub: identity.sub,
     });
-    return res.status(200).json(authPayload(user));
+    return sendAuthPayload(res, user);
   } catch (error) {
     if (error.code === 11000) {
       try {
         const identity = await verifyGoogleIdToken(req.body?.credential);
         const linkedUser = await User.findOne({ googleSub: identity.sub });
-        if (linkedUser) return res.status(200).json(authPayload(linkedUser));
+        if (linkedUser) return sendAuthPayload(res, linkedUser);
         const existingUser = await findUserByEmail(identity.email);
         if (existingUser) return googleLinkRequired(res);
       } catch (retryError) {
@@ -193,8 +217,59 @@ export const login = async (req, res) => {
     }
 
     // 4. Trả về thông tin user và token (không trả về passwordHash)
-    res.status(200).json(authPayload(user));
+    await sendAuthPayload(res, user);
   } catch (error) {
     sendServerError(res, error);
+  }
+};
+
+// Xoay refresh token sau mỗi lần dùng; chỉ lưu hash trong MongoDB.
+export const refresh = async (req, res) => {
+  const rawToken = readRefreshCookie(req);
+  if (!rawToken) {
+    clearRefreshCookie(res);
+    return res
+      .status(401)
+      .json({ message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
+  }
+  try {
+    const session = await RefreshSession.findOneAndDelete({
+      tokenHash: hashRefreshToken(rawToken),
+      expiresAt: { $gt: new Date() },
+    });
+    if (!session) {
+      clearRefreshCookie(res);
+      return res
+        .status(401)
+        .json({
+          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        });
+    }
+    const user = await User.findById(session.userId).select(
+      'name email sessionVersion'
+    );
+    if (!user || (user.sessionVersion ?? 0) !== session.sessionVersion) {
+      clearRefreshCookie(res);
+      return res
+        .status(401)
+        .json({
+          message: 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.',
+        });
+    }
+    return sendAuthPayload(res, user);
+  } catch (error) {
+    return sendServerError(res, error);
+  }
+};
+
+export const logout = async (req, res) => {
+  try {
+    const rawToken = readRefreshCookie(req);
+    if (rawToken)
+      await RefreshSession.deleteOne({ tokenHash: hashRefreshToken(rawToken) });
+    clearRefreshCookie(res);
+    return res.status(204).end();
+  } catch (error) {
+    return sendServerError(res, error);
   }
 };

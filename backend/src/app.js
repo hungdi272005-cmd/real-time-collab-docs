@@ -33,7 +33,7 @@ if (process.env.TRUST_PROXY) {
 }
 
 // Middleware
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json()); // Giúp đọc được JSON gửi lên từ Client
 
 // Thiết lập Swagger UI
