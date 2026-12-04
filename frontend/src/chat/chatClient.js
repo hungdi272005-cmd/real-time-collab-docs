@@ -15,6 +15,7 @@ export const createChatClient = ({
   workspaceId,
   user,
   fetchMessages,
+  refreshSession,
   onChange = () => {},
   createId = () => crypto.randomUUID(),
   pageSize = 30,
@@ -29,6 +30,7 @@ export const createChatClient = ({
   let loadingOlder = false;
   let error = '';
   let destroyed = false;
+  let refreshingAuth = false;
   // Tăng mỗi lần kết nối lại, để bỏ kết quả của lần kết nối cũ.
   let session = 0;
 
@@ -185,13 +187,34 @@ export const createChatClient = ({
   const onRevoked = (info) => {
     if (info?.workspaceId === workspaceId) revoke();
   };
-  const onConnectError = (cause) => {
+  const onConnectError = async (cause) => {
     if (cause?.message !== 'unauthorized' || status === 'revoked') return;
-    // Token sai hoặc hết hạn: thử lại cũng vô ích.
-    status = 'unauthorized';
-    error = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-    socket.disconnect();
+    if (refreshingAuth) return;
+    if (!refreshSession) {
+      status = 'unauthorized';
+      error = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      socket.disconnect();
+      publish();
+      return;
+    }
+    refreshingAuth = true;
+    status = 'connecting';
+    error = '';
     publish();
+    socket.disconnect();
+    try {
+      await refreshSession();
+      if (!destroyed && status !== 'revoked') socket.connect();
+    } catch {
+      if (destroyed || status === 'revoked') return;
+      status = 'unauthorized';
+      error = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      publish();
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(new Event('auth:expired'));
+    } finally {
+      refreshingAuth = false;
+    }
   };
 
   socket.on('connect', onConnect);

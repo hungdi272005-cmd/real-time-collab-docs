@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
 } from 'react';
+import { authApi } from '../api/authApi';
 
 const AuthContext = createContext();
 
@@ -25,6 +26,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = useCallback(() => {
+    authApi.logout().catch(() => {});
     setUser(null);
     setToken(null);
     localStorage.removeItem('user');
@@ -44,9 +46,12 @@ export const AuthProvider = ({ children }) => {
     };
     window.addEventListener('storage', sync);
     window.addEventListener('auth:expired', logout);
+    const tokenRefreshed = () => setToken(localStorage.getItem('token'));
+    window.addEventListener('auth:token-refreshed', tokenRefreshed);
     return () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener('auth:expired', logout);
+      window.removeEventListener('auth:token-refreshed', tokenRefreshed);
     };
   }, [logout]);
 

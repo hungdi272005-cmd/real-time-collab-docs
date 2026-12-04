@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { chatApi } from '../../api/chatApi';
 import { createChatClient } from '../../chat/chatClient';
+import { authApi } from '../../api/authApi';
 import './WorkspaceManagement.css';
 import './WorkspaceChat.css';
 
@@ -51,6 +52,11 @@ export default function WorkspaceChat({ workspaceId, user }) {
       workspaceId,
       user: { id: userId, name: userName },
       fetchMessages: (params) => chatApi.getMessages(workspaceId, params),
+      refreshSession: async () => {
+        const response = await authApi.refresh();
+        localStorage.setItem('token', response.data.token);
+        window.dispatchEvent(new Event('auth:token-refreshed'));
+      },
       onChange: setState,
     });
     clientRef.current = client;
