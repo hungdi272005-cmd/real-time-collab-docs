@@ -239,22 +239,18 @@ export const refresh = async (req, res) => {
     });
     if (!session) {
       clearRefreshCookie(res);
-      return res
-        .status(401)
-        .json({
-          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-        });
+      return res.status(401).json({
+        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      });
     }
     const user = await User.findById(session.userId).select(
       'name email sessionVersion'
     );
     if (!user || (user.sessionVersion ?? 0) !== session.sessionVersion) {
       clearRefreshCookie(res);
-      return res
-        .status(401)
-        .json({
-          message: 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.',
-        });
+      return res.status(401).json({
+        message: 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.',
+      });
     }
     return sendAuthPayload(res, user);
   } catch (error) {
