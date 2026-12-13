@@ -44,6 +44,7 @@ import { EditorShortcuts } from './editorShortcuts';
 import { createPersistenceTracker } from './documentPersistence';
 import { createRealtimeConnection } from './realtimeConnection';
 import CommentPanel from './CommentPanel';
+import AiPanel from './AiPanel';
 import { CommentHighlights } from './commentAnchors';
 import { SearchHighlights } from './SearchHighlights';
 import DocumentTabBar from './DocumentTabBar';
@@ -76,7 +77,14 @@ const ConnectedEditor = ({
   const [synced, setSynced] = useState(provider.synced);
   const [hasSynced, setHasSynced] = useState(provider.synced);
   const [presence, setPresence] = useState([]);
-  const [commentsVisible, setCommentsVisible] = useState(true);
+  // Thanh bên phải chỉ mở một panel: 'comments', 'ai' hoặc null (ẩn).
+  const [sidebar, setSidebar] = useState('comments');
+  // Giữ panel AI sau lần mở đầu để kết quả không mất khi chuyển qua bình luận.
+  const [aiMounted, setAiMounted] = useState(false);
+  const toggleSidebar = (panel) => {
+    if (panel === 'ai') setAiMounted(true);
+    setSidebar((current) => (current === panel ? null : panel));
+  };
   const saveState = useSyncExternalStore(
     persistenceTracker.subscribe,
     persistenceTracker.getSnapshot
@@ -198,11 +206,22 @@ const ConnectedEditor = ({
           <button
             className="wm-button"
             type="button"
-            aria-expanded={commentsVisible}
+            aria-expanded={sidebar === 'comments'}
             aria-controls="sync-editor-comment-sidebar"
-            onClick={() => setCommentsVisible((visible) => !visible)}
+            onClick={() => toggleSidebar('comments')}
           >
-            {commentsVisible ? 'Ẩn bình luận' : 'Hiện bình luận'}
+            {sidebar === 'comments' ? 'Ẩn bình luận' : 'Hiện bình luận'}
+          </button>
+          <button
+            className={`wm-button sync-editor-ai-toggle${sidebar === 'ai' ? ' is-active' : ''}`}
+            type="button"
+            aria-expanded={sidebar === 'ai'}
+            aria-controls="sync-editor-ai-sidebar"
+            title="Tóm tắt, viết lại hoặc sửa chính tả đoạn đang chọn"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => toggleSidebar('ai')}
+          >
+            ✦ Trợ lý AI
           </button>
           <div className="sync-editor-status-group">
             <div
@@ -283,7 +302,7 @@ const ConnectedEditor = ({
         </div>
       )}
       <div
-        className={`sync-editor-workspace${commentsVisible ? '' : ' is-sidebar-hidden'}`}
+        className={`sync-editor-workspace${sidebar ? '' : ' is-sidebar-hidden'}`}
       >
         <div className="sync-editor-document-column">
           <div className="sync-editor-frame">
@@ -322,7 +341,7 @@ const ConnectedEditor = ({
           <aside
             className="sync-editor-sidebar"
             id="sync-editor-comment-sidebar"
-            hidden={!commentsVisible}
+            hidden={sidebar !== 'comments'}
           >
             <CommentPanel
               editor={editor}
@@ -331,6 +350,22 @@ const ConnectedEditor = ({
               tabId={tabId}
               role={documentInfo.role}
               connected={realtimeState.phase === 'connected'}
+            />
+          </aside>
+        )}
+        {editor && aiMounted && (
+          <aside
+            className="sync-editor-sidebar"
+            id="sync-editor-ai-sidebar"
+            hidden={sidebar !== 'ai'}
+          >
+            <AiPanel
+              editor={editor}
+              workspaceId={workspaceId}
+              documentId={documentInfo.document._id}
+              tabId={tabId}
+              isEditable={Boolean(documentInfo.isEditable)}
+              canEdit={canEdit}
             />
           </aside>
         )}

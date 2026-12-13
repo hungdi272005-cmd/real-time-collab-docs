@@ -11,6 +11,8 @@ export const authApi = {
     return axiosClient.post('/auth/login', data);
   },
   googleLogin: (credential) => axiosClient.post('/auth/google', { credential }),
+  refresh: () => axiosClient.post('/auth/refresh'),
+  logout: () => axiosClient.post('/auth/logout'),
   linkGoogle: (credential) =>
     axiosClient.post('/auth/google/link', { credential }),
 };

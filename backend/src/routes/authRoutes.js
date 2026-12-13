@@ -4,14 +4,18 @@ import {
   linkGoogleAccount,
   register,
   login,
+  refresh,
+  logout,
 } from '../controllers/authController.js';
 import {
   googleAuthLimiter,
   loginLimiter,
   registerLimiter,
+  refreshLimiter,
 } from '../middleware/rateLimit.js';
 
 import { authenticate } from '../middleware/authenticate.js';
+import { verifyBrowserOrigin } from '../middleware/verifyBrowserOrigin.js';
 import {
   changePassword,
   forgotPassword,
@@ -25,6 +29,8 @@ import {
 
 const router = express.Router();
 router.post('/google', googleAuthLimiter, googleLogin);
+router.post('/refresh', verifyBrowserOrigin, refreshLimiter, refresh);
+router.post('/logout', verifyBrowserOrigin, refreshLimiter, logout);
 router.post('/google/link', authenticate, googleAuthLimiter, linkGoogleAccount);
 router.post(
   '/change-password',

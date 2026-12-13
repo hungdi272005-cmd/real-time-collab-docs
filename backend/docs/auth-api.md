@@ -56,6 +56,11 @@ Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường,
 }
 ```
 
+Backend đồng thời đặt refresh token ngẫu nhiên vào cookie `HttpOnly`, `Secure`
+trên production, `SameSite=None`, chỉ gửi tới `/api/auth`. Access token có hạn
+15 phút; refresh cookie có hạn 30 ngày và được xoay sau mỗi lần làm mới. Trình
+duyệt cần gửi cookie cùng request (`withCredentials`).
+
 ### Lỗi
 
 - `400`: Sai email hoặc mật khẩu.
@@ -85,6 +90,20 @@ Nếu email Google trùng tài khoản SyncDoc chưa liên kết, API trả `409
 `GOOGLE_LINK_REQUIRED`. Hệ thống không tự gộp hai tài khoản. Người dùng đăng
 nhập tài khoản SyncDoc hiện có bằng mật khẩu, rồi xác minh Google lần nữa để
 liên kết.
+
+## Làm mới phiên đăng nhập
+
+`POST /api/auth/refresh` — không cần Bearer token; trình duyệt gửi refresh cookie
+tự động. Cookie cũ bị thu hồi và cookie mới được cấp sau mỗi lần làm mới.
+
+Response `200` chứa access token mới và thông tin người dùng. Nếu refresh token
+hết hạn, đã dùng, hoặc phiên bị thu hồi, API trả `401` và xóa cookie.
+
+## Đăng xuất
+
+`POST /api/auth/logout` thu hồi refresh token của trình duyệt hiện tại và xóa
+cookie. Đăng xuất không làm mất các phiên ở thiết bị khác. Đổi hoặc đặt lại mật
+khẩu vẫn thu hồi tất cả phiên qua `sessionVersion`.
 
 ## Liên kết Google với tài khoản đang đăng nhập
 

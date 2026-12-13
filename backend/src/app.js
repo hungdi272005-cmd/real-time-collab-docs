@@ -6,6 +6,7 @@ import documentRoutes from './routes/documentRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
 import commentRoutes from './routes/commentRoutes.js';
 import documentTabRoutes from './routes/documentTabRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 import { setupSwagger } from './config/swagger.js';
 import { handleAppError } from './utils/controllerError.js';
 
@@ -32,7 +33,7 @@ if (process.env.TRUST_PROXY) {
 }
 
 // Middleware
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json()); // Giúp đọc được JSON gửi lên từ Client
 
 // Thiết lập Swagger UI
@@ -49,6 +50,7 @@ app.use(
   '/api/workspaces/:workspaceId/documents/:documentId/tabs',
   documentTabRoutes
 );
+app.use('/api/workspaces/:workspaceId/documents/:documentId/ai', aiRoutes);
 app.use('/api/workspaces/:workspaceId/documents', documentRoutes);
 
 // Route mặc định kiểm tra server
