@@ -16,11 +16,6 @@ const LandingPage = () => {
             <span className="logo-text">SyncDoc</span>
           </Link>
 
-          <nav className="nav-links">
-            <a href="#features">Tính năng</a>
-            <a href="#how-it-works">Cách hoạt động</a>
-          </nav>
-
           <div className="nav-actions">
             <ThemeToggle />
             {isAuthenticated ? (
@@ -31,9 +26,6 @@ const LandingPage = () => {
               <>
                 <Link to="/login" className="btn btn-outline">
                   Đăng nhập
-                </Link>
-                <Link to="/register" className="btn btn-primary">
-                  Bắt đầu miễn phí
                 </Link>
               </>
             )}
